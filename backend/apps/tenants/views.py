@@ -1,0 +1,227 @@
+from datetime import timedelta
+
+from django.db.models import Count, Prefetch
+from django.db.models.functions import TruncMonth
+from django.utils import timezone
+from rest_framework.throttling import UserRateThrottle
+from rest_framework import mixins, status, viewsets
+from rest_framework.decorators import action
+from django.conf import settings
+from django.http import HttpResponse
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.generics import ListAPIView, RetrieveAPIView
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.core.throttling import SensitiveWriteThrottle
+from apps.accounts.models import Role, User
+from apps.audit import services as audit
+from apps.audit.models import AuditLog
+from apps.core.permissions import CustomerEmailVerified, HasRole, IsPlatformAdmin, PasswordChangeNotRequired
+
+from . import services
+from .models import PlatformSettings, SubscriptionPlan, Tenant, TenantSite
+from .serializers import (CompanyBrandingSerializer, PlatformSettingsSerializer, PublicPlanSerializer,
+                          PublicPlatformSerializer, PublicTenantSerializer, SubscriptionPlanSerializer,
+                          TenantRegistrationSerializer, TenantSerializer, TenantSiteSerializer)
+
+PLATFORM_ONLY = [IsAuthenticated, PasswordChangeNotRequired, IsPlatformAdmin]
+
+
+class TenantViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.UpdateModelMixin,
+                    viewsets.GenericViewSet):
+    """Platform administrator: register, edit, suspend and reactivate rental companies."""
+    throttle_classes = [UserRateThrottle, SensitiveWriteThrottle]
+
+    permission_classes = PLATFORM_ONLY
+    serializer_class = TenantSerializer
+    filterset_fields = ["status", "country", "plan"]
+    search_fields = ["name", "slug"]
+    http_method_names = ["get", "post", "patch", "head", "options"]
+
+    def get_queryset(self):
+        admins = User.objects.filter(role=Role.COMPANY_ADMIN).order_by("created_at")
+        return Tenant.objects.select_related("plan").prefetch_related(Prefetch("users", admins, to_attr="admins"))
+
+    def create(self, request):
+        serializer = TenantRegistrationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        tenant, admin, temp_password = services.create_tenant_with_admin(
+            request=request, data=serializer.validated_data)
+        services.send_onboarding_email(tenant, admin, temp_password)  # after commit, never inside the transaction
+        tenant = self.get_queryset().get(pk=tenant.pk)
+        return Response(TenantSerializer(tenant).data, status=status.HTTP_201_CREATED)
+
+    def perform_update(self, serializer):
+        before = dict(TenantSerializer(serializer.instance).data)
+        serializer.save()
+        audit.record("tenant.updated", request=self.request, tenant=serializer.instance,
+                     resource=serializer.instance, before=before, after=dict(serializer.data))
+
+    @action(detail=True, methods=["post"])
+    def suspend(self, request, pk=None):
+        tenant = services.set_status(request=request, tenant=self.get_object(), status=Tenant.Status.SUSPENDED)
+        return Response(TenantSerializer(tenant).data)
+
+    @action(detail=True, methods=["post"])
+    def reactivate(self, request, pk=None):
+        tenant = services.set_status(request=request, tenant=self.get_object(), status=Tenant.Status.ACTIVE)
+        return Response(TenantSerializer(tenant).data)
+
+
+class PlanViewSet(viewsets.ModelViewSet):
+    throttle_classes = [UserRateThrottle, SensitiveWriteThrottle]
+    permission_classes = PLATFORM_ONLY
+    serializer_class = SubscriptionPlanSerializer
+    queryset = SubscriptionPlan.objects.all()
+    http_method_names = ["get", "post", "patch", "head", "options"]  # retire plans with is_active=false
+
+    def perform_create(self, serializer):
+        serializer.save()
+        audit.record("plan.created", request=self.request, resource=serializer.instance)
+
+    def perform_update(self, serializer):
+        serializer.save()
+        audit.record("plan.updated", request=self.request, resource=serializer.instance)
+
+
+class PlatformSettingsView(APIView):
+    throttle_classes = [UserRateThrottle, SensitiveWriteThrottle]
+    permission_classes = PLATFORM_ONLY
+
+    def get(self, request):
+        return Response(PlatformSettingsSerializer(PlatformSettings.load()).data)
+
+    def patch(self, request):
+        obj = PlatformSettings.load()
+        before = dict(PlatformSettingsSerializer(obj).data)
+        serializer = PlatformSettingsSerializer(obj, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        audit.record("platform.settings_changed", request=request, resource=obj, before=before,
+                     after=dict(serializer.data))
+        return Response(serializer.data)
+
+
+def _fleet_and_booking_totals() -> dict:
+    from apps.fleet.models import Vehicle
+    from apps.reservations.models import Reservation
+
+    S = Reservation.Status
+    counts = dict(Reservation.objects.values_list("status").annotate(n=Count("id")))
+    return {
+        "vehicles_total": Vehicle.objects.count(),
+        "reservations": {"total": sum(counts.values()), "active": counts.get(S.ACTIVE, 0) + counts.get(S.RETURN_PENDING, 0),
+                         "completed": counts.get(S.COMPLETED, 0),
+                         "cancelled": counts.get(S.CANCELLED, 0) + counts.get(S.REFUNDED, 0)},
+    }
+
+
+class PlatformDashboardView(APIView):
+    """Only metrics backed by real data. Subscription revenue is added with subscription billing."""
+
+    permission_classes = PLATFORM_ONLY
+
+    def get(self, request):
+        now = timezone.now()
+        by_status = dict(Tenant.objects.values_list("status").annotate(n=Count("id")))
+        trend = (Tenant.objects.filter(created_at__gte=now - timedelta(days=365))
+                 .annotate(month=TruncMonth("created_at")).values("month").annotate(n=Count("id")).order_by("month"))
+        failed = AuditLog.objects.filter(action="auth.login_failed", created_at__gte=now - timedelta(hours=24))
+        return Response({
+            "companies": {
+                "total": sum(by_status.values()),
+                "active": by_status.get(Tenant.Status.ACTIVE, 0),
+                "suspended": by_status.get(Tenant.Status.SUSPENDED, 0),
+                "trial": by_status.get(Tenant.Status.TRIAL, 0),
+            },
+            "customers_total": User.objects.filter(role=Role.CUSTOMER).count(),
+            **_fleet_and_booking_totals(),
+            "registration_trend": [{"month": r["month"].strftime("%Y-%m"), "count": r["n"]} for r in trend],
+            "recent_registrations": TenantSerializer(
+                Tenant.objects.select_related("plan").order_by("-created_at")[:5], many=True).data,
+            "security": {
+                "failed_logins_24h": failed.count(),
+                "recent_alerts": list(AuditLog.objects.filter(action__in=["auth.login_failed", "auth.new_ip_login"])
+                                      .values("created_at", "action", "ip_address")[:10]),
+            },
+        })
+
+
+class PublicPlatformView(RetrieveAPIView):
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+    serializer_class = PublicPlatformSerializer
+
+    def get_object(self):
+        return PlatformSettings.load()
+
+
+class PublicTenantView(RetrieveAPIView):
+    """Branding for a company website. Suspended companies are not public."""
+
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+    serializer_class = PublicTenantSerializer
+    lookup_field = "slug"
+    queryset = Tenant.objects.filter(status__in=Tenant.LIVE_STATUSES)
+
+
+class PublicPlansView(ListAPIView):
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+    serializer_class = PublicPlanSerializer
+    queryset = SubscriptionPlan.objects.filter(is_active=True)
+    pagination_class = None
+
+
+class CompanySiteView(APIView):
+    """A company administrator edits their OWN company branding and website content.
+
+    There is no id in the URL: the company always comes from the authenticated user (no IDOR possible).
+    """
+
+    permission_classes = [IsAuthenticated, PasswordChangeNotRequired, CustomerEmailVerified, HasRole]
+    allowed_roles = {Role.COMPANY_ADMIN}
+
+    def _tenant(self, request):
+        if request.user.tenant is None:
+            raise PermissionDenied("Platform administrators manage companies from the platform console.")
+        return request.user.tenant
+
+    def _payload(self, tenant):
+        site, _ = TenantSite.objects.get_or_create(tenant=tenant)
+        return {"branding": CompanyBrandingSerializer(tenant).data, "site": TenantSiteSerializer(site).data}
+
+    def get(self, request):
+        return Response(self._payload(self._tenant(request)))
+
+    def patch(self, request):
+        tenant = self._tenant(request)
+        site, _ = TenantSite.objects.get_or_create(tenant=tenant)
+        before = self._payload(tenant)
+        branding = CompanyBrandingSerializer(tenant, data=request.data.get("branding", {}), partial=True)
+        content = TenantSiteSerializer(site, data=request.data.get("site", {}), partial=True)
+        branding.is_valid(raise_exception=True)  # validate both before saving either
+        content.is_valid(raise_exception=True)
+        branding.save()
+        content.save()
+        audit.record("tenant.site_updated", request=request, tenant=tenant, resource=tenant,
+                     before=before["branding"], after=self._payload(tenant)["branding"],
+                     metadata={"site_fields": sorted(request.data.get("site", {}).keys())})
+        return Response(self._payload(tenant))
+
+
+def sitemap_xml(request):
+    """Only public, indexable pages of live companies. Dashboards are never listed."""
+    base = settings.FRONTEND_BASE_URL.rstrip("/")
+    paths = ["/", "/features", "/how-it-works", "/pricing", "/faq", "/contact", "/about", "/legal/terms", "/legal/privacy"]
+    for slug in Tenant.objects.filter(status__in=Tenant.LIVE_STATUSES).values_list("slug", flat=True):
+        paths += [f"/rentals/{slug}", f"/rentals/{slug}/vehicles", f"/rentals/{slug}/about",
+                  f"/rentals/{slug}/faq", f"/rentals/{slug}/contact",
+                  f"/rentals/{slug}/services", f"/rentals/{slug}/events"]
+    body = "".join(f"<url><loc>{base}{p}</loc></url>" for p in paths)
+    xml = ('<?xml version="1.0" encoding="UTF-8"?>'
+           f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>')
+    return HttpResponse(xml, content_type="application/xml")

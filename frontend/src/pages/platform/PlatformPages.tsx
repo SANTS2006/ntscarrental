@@ -1,0 +1,322 @@
+import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, Navigate } from 'react-router-dom'
+import { Building2, CalendarDays, Car, DatabaseBackup, ExternalLink, LayoutDashboard, Layers, Mail, Plus, Settings, ShieldAlert, Users } from 'lucide-react'
+import { api, errorText } from '../../lib/api'
+import { fetchAll } from '../../lib/paging'
+import { useAuth } from '../../lib/auth'
+import { useUnreadMessages } from '../../lib/contactMessages'
+import { BarList, ColumnChart, Donut } from '../../ui/charts'
+import { date, money, words } from '../../ui/format'
+import { Alert, Badge, Card, Field, PageHeader, Pager, SearchBox, Select, Skeleton, Stat, StatGrid } from '../../ui/kit'
+import { Modal, useFeedback } from '../../ui/feedback'
+import { PAGE_SIZE, usePage } from '../../ui/lists'
+import { AppShell, type NavGroup } from '../../ui/shell'
+import { DataTable } from '../../ui/table'
+
+interface Tenant {
+  id: string; name: string; slug: string; status: 'trial' | 'active' | 'suspended'; country: string
+  primary_color: string; secondary_color: string; address: string; registration_number: string
+  contact_email: string; contact_phone: string; plan: string | null
+  admin_email: string | null; admin_full_name: string | null; plan_name: string | null; created_at: string
+}
+interface Dashboard {
+  companies: { total: number; active: number; suspended: number; trial: number }
+  customers_total: number
+  vehicles_total: number
+  reservations: { total: number; active: number; completed: number; cancelled: number }
+  registration_trend: { month: string; count: number }[]
+  recent_registrations: Tenant[]
+  security: { failed_logins_24h: number }
+}
+interface Plan { id: string; name: string; code: string; billing_period: string; price: string; currency: string; trial_days: number; max_vehicles: number; max_branches: number; max_staff: number; storage_mb: number; is_active: boolean }
+
+export function PlatformLayout() {
+  const { user } = useAuth()
+  const unread = useUnreadMessages(user?.role === 'platform_admin' && !user.must_change_password)
+  if (!user) return <Navigate to="/login" replace />
+  if (user.must_change_password) return <Navigate to="/change-password" replace />
+  if (user.role !== 'platform_admin') return <Navigate to="/" replace />
+  const groups: NavGroup[] = [
+    { title: 'Platform', items: [
+      { to: '/platform', label: 'Dashboard', icon: <LayoutDashboard size={17} />, end: true },
+      { to: '/platform/companies', label: 'Companies', icon: <Building2 size={17} /> },
+      { to: '/platform/plans', label: 'Plans', icon: <Layers size={17} /> },
+      { to: '/platform/messages', label: 'Messages', icon: <Mail size={17} />, count: unread },
+    ] },
+    { title: 'System', items: [
+      { to: '/platform/settings', label: 'Settings', icon: <Settings size={17} /> },
+      { to: '/platform/backups', label: 'Backups', icon: <DatabaseBackup size={17} /> },
+    ] },
+  ]
+  return <AppShell groups={groups} brand="NTSCARRENTAL" home="/platform" accountPath="/platform/account" website="/" />
+}
+
+export function PlatformDashboard() {
+  const q = useQuery({ queryKey: ['platform-dashboard'], queryFn: () => api<Dashboard>('/platform/dashboard/') })
+  if (q.isLoading) return <Skeleton rows={6} />
+  if (!q.data) return <Alert tone="error">{errorText(q.error)}</Alert>
+  const d = q.data
+  const r = d.reservations
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Platform overview" actions={<Link to="/platform/companies?new=1" className="btn-primary"><Plus size={16} />Register company</Link>} />
+      <StatGrid>
+        <Stat tone="dark" label="Companies" value={d.companies.total} hint={`${d.companies.active} active · ${d.companies.trial} on trial`} icon={<Building2 size={18} />} />
+        <Stat label="Customers" value={d.customers_total} icon={<Users size={18} />} />
+        <Stat label="Vehicles" value={d.vehicles_total} icon={<Car size={18} />} />
+        <Stat label="Reservations" value={r.total} hint={`${r.active} active now`} icon={<CalendarDays size={18} />} />
+        <Stat label="Suspended companies" value={d.companies.suspended} />
+        <Stat label="Failed sign-ins (24h)" value={d.security.failed_logins_24h} icon={<ShieldAlert size={18} />} />
+      </StatGrid>
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Card title="Company registrations" className="lg:col-span-2">
+          <ColumnChart label="Registrations" rows={d.registration_trend.map((x) => ({ label: x.month, value: String(x.count) }))} />
+        </Card>
+        <Card title="Companies by status">
+          <Donut caption="companies" segments={[{ label: 'Active', value: d.companies.active }, { label: 'Trial', value: d.companies.trial }, { label: 'Suspended', value: d.companies.suspended }]} />
+        </Card>
+      </div>
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <Card title="Reservation outcomes">
+          <BarList empty="No reservations yet" rows={[['Active', r.active], ['Completed', r.completed], ['Cancelled', r.cancelled]].filter(([, n]) => Number(n) > 0).map(([label, n]) => ({ label: String(label), value: String(n) }))} />
+        </Card>
+        <Card title="Recent registrations" actions={<Link to="/platform/companies" className="link text-sm">All companies</Link>} flush>
+          <DataTable caption="Recent registrations" rows={d.recent_registrations} rowKey={(t) => t.id} empty={{ title: 'No companies yet' }}
+            columns={[
+              { header: 'Company', cell: (t) => <span className="font-semibold text-strong">{t.name}</span> },
+              { header: 'Registered', cell: (t) => date(t.created_at) },
+              { header: 'Status', cell: (t) => <Badge status={t.status} /> },
+            ]} />
+        </Card>
+      </div>
+      <p className="text-xs text-muted">Subscription revenue is not shown: subscription billing is not built yet.</p>
+    </div>
+  )
+}
+
+const schema = z.object({
+  name: z.string().min(2, 'Enter the company name'),
+  slug: z.string().regex(/^[a-z0-9-]*$/, 'Lowercase letters, digits, hyphens').optional(),
+  admin_full_name: z.string().min(2, 'Enter the administrator name'),
+  admin_email: z.string().email('Enter a valid email'),
+  admin_phone: z.string().min(7, 'Enter a phone number'),
+  country: z.string().length(2, '2-letter code, e.g. SL'),
+  address: z.string().optional(),
+  registration_number: z.string().optional(),
+  primary_color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a hex colour'),
+  secondary_color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a hex colour'),
+  plan: z.string().optional(),
+})
+
+const usePlans = () => useQuery({ queryKey: ['plans'], queryFn: () => fetchAll<Plan>('/platform/plans/') })
+
+function NewCompany({ onClose }: { onClose: () => void }) {
+  const qc = useQueryClient()
+  const { toast } = useFeedback()
+  const [err, setErr] = useState('')
+  const plans = usePlans()
+  const f = useForm({ resolver: zodResolver(schema), defaultValues: { primary_color: '#1D4ED8', secondary_color: '#0F172A', plan: '' } })
+  const e = f.formState.errors
+  const m = useMutation({
+    mutationFn: ({ plan, ...v }: z.infer<typeof schema>) => api('/platform/tenants/', { method: 'POST', json: { ...v, ...(plan ? { plan } : {}) } }),
+    onSuccess: () => { toast('Company registered and onboarding email sent.'); qc.invalidateQueries({ queryKey: ['tenants'] }); onClose() },
+    onError: (x) => setErr(errorText(x)),
+  })
+  return (
+    <Modal wide title="Register a company" description="The administrator receives their sign-in details by email." onClose={onClose}>
+      <form onSubmit={f.handleSubmit((v) => { setErr(''); m.mutate(v) })} noValidate className="grid gap-4 sm:grid-cols-2">
+        <Field label="Company name" placeholder="e.g. Freetown Car Hire" required error={e.name?.message} {...f.register('name')} />
+        <Field label="URL name" placeholder="Generated if empty" error={e.slug?.message} {...f.register('slug')} />
+        <Field label="Administrator full name" placeholder="e.g. Aminata Kamara" required error={e.admin_full_name?.message} {...f.register('admin_full_name')} />
+        <Field label="Administrator email" type="email" required error={e.admin_email?.message} {...f.register('admin_email')} />
+        <Field label="Administrator phone" required placeholder="+23277000000" error={e.admin_phone?.message} {...f.register('admin_phone')} />
+        <Field label="Country code" required placeholder="SL" maxLength={2} error={e.country?.message} {...f.register('country')} />
+        <Field label="Business address" placeholder="Street, area and town" {...f.register('address')} />
+        <Field label="Registration number" placeholder="Business registration number" {...f.register('registration_number')} />
+        <Field label="Primary colour" type="color" error={e.primary_color?.message} {...f.register('primary_color')} />
+        <Field label="Secondary colour" type="color" error={e.secondary_color?.message} {...f.register('secondary_color')} />
+        <Select label="Plan" {...f.register('plan')}><option value="">No plan</option>{plans.data?.results.filter((p) => p.is_active).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>
+        {err && <div className="sm:col-span-2"><Alert tone="error">{err}</Alert></div>}
+        <button disabled={m.isPending} className="btn-primary sm:col-span-2">{m.isPending ? 'Registering…' : 'Register and send onboarding email'}</button>
+      </form>
+    </Modal>
+  )
+}
+
+function EditCompany({ tenant, onClose }: { tenant: Tenant; onClose: () => void }) {
+  const qc = useQueryClient()
+  const { toast } = useFeedback()
+  const plans = usePlans()
+  const { name, country, address, registration_number, contact_email, contact_phone, primary_color, secondary_color } = tenant
+  const values = { name, country, address, registration_number, contact_email, contact_phone, primary_color, secondary_color, plan: tenant.plan ?? '' }
+  const f = useForm({ defaultValues: values, values: plans.data ? values : undefined, resetOptions: { keepDirtyValues: true } })
+  const save = useMutation({
+    mutationFn: (v: typeof values) => api(`/platform/tenants/${tenant.id}/`, { method: 'PATCH', json: { ...v, plan: v.plan || null } }),
+    onSuccess: () => { toast('Company updated.'); qc.invalidateQueries({ queryKey: ['tenants'] }); onClose() },
+    onError: (x) => toast(errorText(x), 'error'),
+  })
+  return (
+    <Modal wide title={tenant.name} description={`/rentals/${tenant.slug} · registered ${date(tenant.created_at)}`} onClose={onClose}>
+      <p className="mb-4 text-sm">Administrator: <b>{tenant.admin_full_name ?? '—'}</b> {tenant.admin_email && `· ${tenant.admin_email}`}</p>
+      <form onSubmit={f.handleSubmit((v) => save.mutate(v))} className="grid gap-4 sm:grid-cols-2">
+        <Field label="Company name" placeholder="e.g. Freetown Car Hire" required {...f.register('name')} />
+        <Field label="Country code" placeholder="SL" required maxLength={2} {...f.register('country')} />
+        <Field label="Contact email" type="email" {...f.register('contact_email')} />
+        <Field label="Contact phone" {...f.register('contact_phone')} />
+        <Field label="Business address" placeholder="Street, area and town" {...f.register('address')} />
+        <Field label="Registration number" placeholder="Business registration number" {...f.register('registration_number')} />
+        <Field label="Primary colour" type="color" {...f.register('primary_color')} />
+        <Field label="Secondary colour" type="color" {...f.register('secondary_color')} />
+        <Select label="Plan" {...f.register('plan')}><option value="">No plan</option>{plans.data?.results.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>
+        <div className="flex justify-end gap-2 sm:col-span-2">
+          <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
+          <button disabled={save.isPending} className="btn-primary">{save.isPending ? 'Saving…' : 'Save changes'}</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+export function CompaniesPage() {
+  const qc = useQueryClient()
+  const { ask, toast } = useFeedback()
+  const [adding, setAdding] = useState(() => new URLSearchParams(window.location.search).get('new') === '1')
+  const [editing, setEditing] = useState<Tenant | null>(null)
+  const [status, setStatus] = useState('')
+  const [term, setTerm] = useState('')
+  const q = usePage<Tenant>(['tenants'], `/platform/tenants/?status=${status}`)
+  // The API has no text search for companies, so this narrows the page on screen only.
+  const needle = term.toLowerCase()
+  const rows = q.rows?.filter((t) => `${t.name} ${t.slug} ${t.admin_email}`.toLowerCase().includes(needle))
+  const toggle = useMutation({
+    mutationFn: (t: Tenant) => api(`/platform/tenants/${t.id}/${t.status === 'suspended' ? 'reactivate' : 'suspend'}/`, { method: 'POST' }),
+    onSuccess: () => { toast('Company status updated.'); qc.invalidateQueries({ queryKey: ['tenants'] }) },
+    onError: (x) => toast(errorText(x), 'error'),
+  })
+  const askToggle = async (t: Tenant) => {
+    const suspending = t.status !== 'suspended'
+    if (await ask({ title: `${suspending ? 'Suspend' : 'Reactivate'} ${t.name}?`, danger: suspending, confirmLabel: suspending ? 'Suspend' : 'Reactivate' })) toggle.mutate(t)
+  }
+  return (
+    <>
+      <PageHeader title="Companies" actions={<button type="button" className="btn-primary" onClick={() => setAdding(true)}><Plus size={16} />Register company</button>} />
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <SearchBox label="Search this page" placeholder="Search this page by name or email" value={term} onChange={setTerm} />
+        <select aria-label="Filter by status" className="input !mt-0 !w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">All statuses</option>{['trial', 'active', 'suspended'].map((s) => <option key={s} value={s}>{words(s)}</option>)}
+        </select>
+      </div>
+      <Card flush>
+        {q.isError && <div className="p-4"><Alert tone="error">{errorText(q.error)}</Alert></div>}
+        <DataTable caption="Companies" rows={rows} loading={q.isLoading} rowKey={(t) => t.id} empty={{ title: 'No companies found', icon: <Building2 size={20} /> }}
+          columns={[
+            { header: 'Company', cell: (t) => <span><span className="font-semibold text-strong">{t.name}</span><a className="link block text-xs font-normal" href={`/rentals/${t.slug}`} target="_blank" rel="noopener noreferrer">/rentals/{t.slug} <ExternalLink size={11} className="inline" /></a></span> },
+            { header: 'Administrator', cell: (t) => t.admin_email ?? '—' },
+            { header: 'Plan', cell: (t) => t.plan_name ?? '—' },
+            { header: 'Status', cell: (t) => <Badge status={t.status} /> },
+            { header: '', align: 'right', cell: (t) => (
+              <span className="flex justify-end gap-2">
+                <button type="button" className="btn-secondary btn-sm" onClick={() => setEditing(t)}>Edit</button>
+                <button type="button" className="btn-ghost btn-sm" onClick={() => askToggle(t)}>{t.status === 'suspended' ? 'Reactivate' : 'Suspend'}</button>
+              </span>
+            ) },
+          ]} />
+        <Pager page={q.page} total={q.count} size={PAGE_SIZE} onPage={q.setPage} />
+      </Card>
+      {adding && <NewCompany onClose={() => setAdding(false)} />}
+      {editing && <EditCompany tenant={editing} onClose={() => setEditing(null)} />}
+    </>
+  )
+}
+
+type PlanForm = Omit<Plan, 'id' | 'is_active'> & { is_active: boolean }
+const PLAN_DEFAULTS: PlanForm = { name: '', code: '', billing_period: 'monthly', price: '', currency: 'USD', trial_days: 14, max_vehicles: 10, max_branches: 1, max_staff: 5, storage_mb: 500, is_active: true }
+
+function PlanModal({ plan, onClose }: { plan: Plan | null; onClose: () => void }) {
+  const qc = useQueryClient()
+  const { toast } = useFeedback()
+  const f = useForm<PlanForm>({ defaultValues: plan ?? PLAN_DEFAULTS })
+  const save = useMutation({
+    mutationFn: (v: PlanForm) => api(plan ? `/platform/plans/${plan.id}/` : '/platform/plans/', { method: plan ? 'PATCH' : 'POST', json: v }),
+    onSuccess: () => { toast('Plan saved.'); qc.invalidateQueries({ queryKey: ['plans'] }); onClose() },
+    onError: (x) => toast(errorText(x), 'error'),
+  })
+  const num = (label: string, name: 'trial_days' | 'max_vehicles' | 'max_branches' | 'max_staff' | 'storage_mb') =>
+    <Field label={label} required type="number" min={0} {...f.register(name, { valueAsNumber: true })} />
+  return (
+    <Modal wide title={plan ? `Edit ${plan.name}` : 'Add a plan'} description="Active plans are listed on the public pricing page." onClose={onClose}>
+      <form onSubmit={f.handleSubmit((v) => save.mutate(v))} className="grid gap-4 sm:grid-cols-2">
+        <Field label="Name" required {...f.register('name')} />
+        <Field label="Code" required placeholder="e.g. starter" {...f.register('code')} />
+        <Field label="Price" required inputMode="decimal" placeholder="0.00" {...f.register('price')} />
+        <Field label="Currency" required maxLength={3} {...f.register('currency')} />
+        <Select label="Billing period" {...f.register('billing_period')}><option value="monthly">Monthly</option><option value="yearly">Yearly</option></Select>
+        {num('Trial days', 'trial_days')}
+        {num('Maximum vehicles', 'max_vehicles')}
+        {num('Maximum branches', 'max_branches')}
+        {num('Maximum staff', 'max_staff')}
+        {num('Storage (MB)', 'storage_mb')}
+        <label className="check sm:col-span-2"><input type="checkbox" {...f.register('is_active')} />Offer this plan</label>
+        <button disabled={save.isPending} className="btn-primary sm:col-span-2">{save.isPending ? 'Saving…' : 'Save plan'}</button>
+      </form>
+    </Modal>
+  )
+}
+
+export function PlansPage() {
+  const [editing, setEditing] = useState<Plan | 'new' | null>(null)
+  const plans = usePlans()
+  return (
+    <>
+      <PageHeader title="Subscription plans" description="Plans describe limits and prices. Charging companies is not automated yet."
+                  actions={<button type="button" className="btn-primary" onClick={() => setEditing('new')}><Plus size={16} />Add plan</button>} />
+      <Card flush>
+        {plans.isError && <div className="p-4"><Alert tone="error">{errorText(plans.error)}</Alert></div>}
+        <DataTable caption="Plans" rows={plans.data?.results} loading={plans.isLoading} rowKey={(p) => p.id} empty={{ title: 'No plans yet', icon: <Layers size={20} /> }}
+          columns={[
+            { header: 'Plan', cell: (p) => <span><span className="font-semibold text-strong">{p.name}</span><span className="block text-xs text-muted">{p.code}</span></span> },
+            { header: 'Price', cell: (p) => <>{money(p.price, p.currency)} <span className="text-xs text-muted">{words(p.billing_period)}</span></> },
+            { header: 'Limits', cell: (p) => `${p.max_vehicles} vehicles · ${p.max_branches} branches · ${p.max_staff} staff` },
+            { header: 'Trial', cell: (p) => `${p.trial_days} days` },
+            { header: 'Status', cell: (p) => <Badge status={p.is_active ? 'active' : 'inactive'} /> },
+            { header: '', align: 'right', cell: (p) => <button type="button" className="btn-secondary btn-sm" onClick={() => setEditing(p)}>Edit</button> },
+          ]} />
+      </Card>
+      {editing && <PlanModal plan={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+    </>
+  )
+}
+
+interface PlatformSettings { platform_name: string; whatsapp_number: string; contact_email: string; contact_phone: string }
+
+export function PlatformSettingsPage() {
+  const qc = useQueryClient()
+  const { toast } = useFeedback()
+  const q = useQuery({ queryKey: ['platform-settings'], queryFn: () => api<PlatformSettings>('/platform/settings/') })
+  const f = useForm<PlatformSettings>({ values: { platform_name: q.data?.platform_name ?? '', whatsapp_number: q.data?.whatsapp_number ?? '', contact_email: q.data?.contact_email ?? '', contact_phone: q.data?.contact_phone ?? '' } })
+  const m = useMutation({
+    mutationFn: (v: PlatformSettings) => api('/platform/settings/', { method: 'PATCH', json: v }),
+    onSuccess: () => { toast('Settings saved.'); qc.invalidateQueries({ queryKey: ['platform-settings'] }) },
+    onError: (x) => toast(errorText(x), 'error'),
+  })
+  if (q.isLoading) return <Skeleton rows={4} />
+  if (q.isError) return <Alert tone="error">{errorText(q.error)}</Alert>
+  return (
+    <div className="max-w-xl">
+      <PageHeader title="Platform settings" description="Shown on the public website and in emails." />
+      <Card>
+        <form onSubmit={f.handleSubmit((v) => m.mutate(v))} className="grid gap-4">
+          <Field label="Platform name" required {...f.register('platform_name')} />
+          <Field label="Contact email" type="email" {...f.register('contact_email')} />
+          <Field label="Contact phone" {...f.register('contact_phone')} />
+          <Field label="WhatsApp number" placeholder="+23277123456" hint="Digits with an optional leading +." {...f.register('whatsapp_number')} />
+          <button disabled={m.isPending} className="btn-primary">{m.isPending ? 'Saving…' : 'Save settings'}</button>
+        </form>
+      </Card>
+    </div>
+  )
+}

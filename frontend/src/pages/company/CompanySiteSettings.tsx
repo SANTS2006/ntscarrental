@@ -1,0 +1,79 @@
+import { useFieldArray, useForm } from 'react-hook-form'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { ExternalLink, Plus, Trash2 } from 'lucide-react'
+import { api, errorText } from '../../lib/api'
+import { useAuth } from '../../lib/auth'
+import { Seo } from '../../lib/site'
+import { Alert, Card, Field, PageHeader, Skeleton, TextArea } from '../../ui/kit'
+import { useFeedback } from '../../ui/feedback'
+import { POLICIES } from '../tenant/TenantSite'
+
+interface Form {
+  branding: { name: string; primary_color: string; secondary_color: string; address: string; contact_email: string; contact_phone: string }
+  site: {
+    tagline: string; hero_title: string; hero_subtitle: string; about_text: string; whatsapp_number: string
+    seo_title: string; seo_description: string; faqs: { q: string; a: string }[]; policies: Record<string, string>
+  }
+}
+
+export function CompanySiteSettings() {
+  const { user } = useAuth()
+  const { toast } = useFeedback()
+  const isAdmin = user?.role === 'company_admin'
+  const q = useQuery({ queryKey: ['company-site'], queryFn: () => api<Form>('/company/site/'), enabled: isAdmin })
+  const f = useForm<Form>({ values: q.data })
+  const faqs = useFieldArray({ control: f.control, name: 'site.faqs' })
+  const save = useMutation({
+    mutationFn: (v: Form) => api<Form>('/company/site/', { method: 'PATCH', json: v }),
+    onSuccess: () => toast('Website settings saved.'),
+    onError: (e) => toast(errorText(e), 'error'),
+  })
+  if (!isAdmin) return <Alert tone="warning">Only company administrators can edit the website.</Alert>
+  if (q.isError) return <Alert tone="error">{errorText(q.error)}</Alert>
+  if (!q.data) return <Skeleton rows={6} />
+  return (
+    <>
+      <Seo title="Website settings" noindex />
+      <PageHeader title="Website and branding" description="What customers see on your public site."
+                  actions={user?.tenant_slug && <a className="btn-secondary" href={`/rentals/${user.tenant_slug}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={15} />View website</a>} />
+      <form onSubmit={f.handleSubmit((v) => save.mutate(v))} className="max-w-3xl space-y-5">
+        <Card title="Branding and contact">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Company name" placeholder="e.g. Freetown Car Hire" required {...f.register('branding.name', { required: true })} />
+            <Field label="Phone" placeholder="+23277000000" {...f.register('branding.contact_phone')} />
+            <Field label="Primary colour" type="color" hint="Buttons and highlights on your site." {...f.register('branding.primary_color')} />
+            <Field label="Secondary colour" type="color" {...f.register('branding.secondary_color')} />
+            <Field label="Contact email" type="email" {...f.register('branding.contact_email')} />
+            <Field label="Address" placeholder="Street, area and town" {...f.register('branding.address')} />
+          </div>
+        </Card>
+        <Card title="Homepage">
+          <div className="grid gap-4">
+            <Field label="Headline" placeholder="e.g. Reliable cars for every journey" {...f.register('site.hero_title')} />
+            <Field label="Sub-headline" placeholder="One sentence about your service" {...f.register('site.hero_subtitle')} />
+            <TextArea label="About us" placeholder="Tell customers who you are" rows={5} {...f.register('site.about_text')} />
+            <Field label="WhatsApp number" placeholder="+23277123456" {...f.register('site.whatsapp_number')} />
+            <Field label="Search engine title" placeholder="Title shown in search results" maxLength={70} {...f.register('site.seo_title')} />
+            <Field label="Search engine description" placeholder="One or two sentences for search results" maxLength={160} {...f.register('site.seo_description')} />
+          </div>
+        </Card>
+        <Card title="Frequently asked questions">
+          <div className="space-y-3">
+            {faqs.fields.map((fl, i) => (
+              <div key={fl.id} className="space-y-3 rounded-xl border border-line p-4">
+                <Field label={`Question ${i + 1}`} {...f.register(`site.faqs.${i}.q`, { required: true })} />
+                <TextArea label="Answer" placeholder="Write the answer" rows={2} {...f.register(`site.faqs.${i}.a`, { required: true })} />
+                <button type="button" onClick={() => faqs.remove(i)} className="btn-ghost btn-sm"><Trash2 size={14} />Remove</button>
+              </div>
+            ))}
+            <button type="button" onClick={() => faqs.append({ q: '', a: '' })} className="btn-secondary btn-sm"><Plus size={14} />Add question</button>
+          </div>
+        </Card>
+        <Card title="Policies" description="Write your own text and have it reviewed by a legal professional. Plain text only.">
+          <div className="grid gap-4">{POLICIES.map(([k, title]) => <TextArea key={k} label={title} rows={4} {...f.register(`site.policies.${k}`)} />)}</div>
+        </Card>
+        <div className="sticky bottom-3 flex justify-end"><button disabled={save.isPending} className="btn-primary shadow-lift">{save.isPending ? 'Saving…' : 'Save changes'}</button></div>
+      </form>
+    </>
+  )
+}

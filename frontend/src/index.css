@@ -1,0 +1,261 @@
+@import "tailwindcss";
+
+/* Design tokens. "Midnight and signal": deep navy surfaces, cool greys, one electric accent.
+   Colours that differ between light and dark are named for their job (surface, strong, muted…). */
+@theme {
+  --font-sans: "Inter var", Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  --font-display: "Inter var", Inter, "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+
+  --color-ink-950: #070b14;
+  --color-ink-900: #0b1120;
+  --color-ink-800: #121a2d;
+  --color-ink-700: #1d2740;
+
+  --color-surface: #ffffff;
+  --color-mist: #f4f6fa;
+  --color-hover: #eef1f7;
+  --color-line: #e4e8f0;
+  --color-edge: #cbd5e1;
+  --color-strong: #0b1120;
+  --color-body: #121a2d;
+  --color-soft: #475569;
+  --color-muted: #64748b;
+  --color-contrast: #0b1120;
+  --color-on-contrast: #ffffff;
+
+  --color-signal-50: #eef3ff;
+  --color-signal-100: #dbe5ff;
+  --color-signal-400: #5b83ff;
+  --color-signal-500: #2f5bf6;
+  --color-signal-600: #2047d6;
+  --color-signal-700: #1a39ab;
+
+  --shadow-card: 0 1px 2px rgb(11 17 32 / 0.05), 0 8px 24px -16px rgb(11 17 32 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(11 17 32 / 0.06), 0 24px 48px -24px rgb(11 17 32 / 0.35);
+}
+
+/* --accent is the colour of primary actions. Company websites override it with their own brand colour. */
+:root {
+  --accent: var(--color-signal-500);
+  --accent-ink: #ffffff;
+  color-scheme: light;
+}
+
+/* Dark theme. Screen only, so receipts and reports always print dark-on-white. */
+@media screen {
+  :root.dark {
+    color-scheme: dark;
+    --color-surface: #101829;
+    --color-mist: #0a0f1c;
+    --color-hover: #1b2640;
+    --color-line: #222e47;
+    --color-edge: #38486a;
+    --color-strong: #f3f6fc;
+    --color-body: #dbe2ee;
+    --color-soft: #b9c4d8;
+    --color-muted: #93a1ba;
+    --color-contrast: #e9eef8;
+    --color-on-contrast: #0b1120;
+
+    --color-signal-50: rgb(91 131 255 / 0.14);
+    --color-signal-100: rgb(91 131 255 / 0.3);
+    --color-signal-700: #b4c6ff;
+    --color-emerald-50: rgb(16 185 129 / 0.13);
+    --color-emerald-200: rgb(16 185 129 / 0.32);
+    --color-emerald-800: #7ee7bd;
+    --color-amber-50: rgb(245 158 11 / 0.13);
+    --color-amber-200: rgb(245 158 11 / 0.32);
+    --color-amber-800: #fcd581;
+    --color-amber-900: #fde2a2;
+    --color-red-50: rgb(239 68 68 / 0.13);
+    --color-red-200: rgb(239 68 68 / 0.34);
+    --color-red-800: #fcb4b4;
+
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px -18px rgb(0 0 0 / 0.7);
+    --shadow-lift: 0 2px 6px rgb(0 0 0 / 0.45), 0 28px 56px -26px rgb(0 0 0 / 0.85);
+  }
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body { @apply bg-surface text-body antialiased; font-feature-settings: "cv11", "ss01"; }
+  h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+  ::placeholder { color: var(--color-muted); opacity: 0.72; }
+
+  /* Custom scrollbars: WebKit and Chromium use the pseudo-elements, Firefox the standard properties. */
+  ::-webkit-scrollbar { width: 11px; height: 11px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 99px; background-clip: padding-box; background-color: color-mix(in srgb, var(--color-muted) 45%, transparent); }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--accent); }
+  ::-webkit-scrollbar-corner { background: transparent; }
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-muted) 55%, transparent) transparent; }
+  }
+
+  /* Custom checkboxes and radio buttons everywhere. */
+  input[type="checkbox"], input[type="radio"] {
+    appearance: none; display: inline-grid; place-content: center; flex-shrink: 0;
+    width: 1.125rem; height: 1.125rem; border: 1.5px solid var(--color-edge); border-radius: 6px;
+    background: var(--color-surface); cursor: pointer; transition: background-color .15s, border-color .15s, box-shadow .15s;
+  }
+  input[type="radio"] { border-radius: 50%; }
+  input[type="checkbox"]::after {
+    content: ""; width: .3rem; height: .6rem; margin-top: -2px; border: solid var(--accent-ink); border-width: 0 2px 2px 0;
+    transform: rotate(45deg) scale(0); transition: transform .15s ease-out;
+  }
+  input[type="checkbox"]:checked, input[type="radio"]:checked { background: var(--accent); border-color: var(--accent); }
+  input[type="checkbox"]:checked::after { transform: rotate(45deg) scale(1); }
+  input[type="radio"]:checked { box-shadow: inset 0 0 0 3px var(--color-surface); }
+  input[type="checkbox"]:hover:not(:disabled), input[type="radio"]:hover:not(:disabled) { border-color: var(--accent); }
+  input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .55; cursor: not-allowed; }
+
+  input[type="range"] { appearance: none; height: 6px; border-radius: 99px; background: var(--color-hover); cursor: pointer; }
+  input[type="range"]::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 3px solid var(--color-surface); box-shadow: 0 0 0 1px var(--accent); }
+  input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 3px solid var(--color-surface); }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+/* Declared as a utility so the button variants below can @apply it. */
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition duration-150 select-none active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100;
+}
+
+@layer components {
+  .btn-primary { @apply btn hover:brightness-110 active:brightness-95; background: var(--accent); color: var(--accent-ink); box-shadow: 0 8px 20px -12px var(--accent); }
+  .btn-dark { @apply btn bg-contrast text-on-contrast hover:opacity-90; }
+  .btn-secondary { @apply btn border border-line bg-surface text-body shadow-sm hover:border-edge hover:bg-mist; }
+  .btn-ghost { @apply btn text-soft hover:bg-hover hover:text-strong; }
+  .btn-danger { @apply btn bg-red-600 text-white hover:bg-red-700; }
+  .btn-success { @apply btn bg-emerald-600 text-white hover:bg-emerald-700; }
+  .btn-sm { @apply px-3 py-1.5 text-[13px] rounded-lg; }
+  .btn-lg { @apply px-6 py-3.5 text-base; }
+
+  /* A square button holding only an icon (theme, notifications, close). */
+  .icon-btn { @apply relative grid size-10 shrink-0 place-items-center rounded-xl text-soft transition hover:bg-hover hover:text-strong; }
+
+  .link { @apply font-medium hover:underline underline-offset-4; color: var(--accent); }
+  .accent-text { color: var(--accent); }
+  /* Dark company colours stay readable as text on the dark theme. */
+  .dark .link, .dark .accent-text { color: color-mix(in srgb, var(--accent) 55%, white); }
+
+  /* Form controls */
+  .input {
+    @apply mt-1.5 block w-full rounded-xl border border-line px-3.5 py-2.5 text-sm font-normal text-strong transition hover:border-edge disabled:opacity-60;
+    background-color: color-mix(in srgb, var(--color-mist) 55%, var(--color-surface)); min-height: 2.75rem;
+  }
+  .input:focus { outline: none; border-color: var(--accent); background-color: var(--color-surface); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); }
+  .input[aria-invalid="true"] { border-color: #ef4444; }
+  textarea.input { @apply resize-y; }
+  select.input {
+    appearance: none; cursor: pointer; padding-right: 2.5rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right .85rem center; background-size: 1rem;
+  }
+  select.input option { background: var(--color-surface); color: var(--color-strong); }
+  .input[type="date"], .input[type="datetime-local"], .input[type="time"], .input[type="month"] { cursor: text; }
+  .input::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .65; }
+  .input[type="number"] { appearance: textfield; }
+  .input[type="color"] { padding: .3rem; cursor: pointer; }
+  .input[type="search"]::-webkit-search-cancel-button { cursor: pointer; }
+  .input:-webkit-autofill { -webkit-text-fill-color: var(--color-strong); box-shadow: 0 0 0 40px var(--color-surface) inset; }
+  .field:focus-within > .label { color: var(--accent); }
+  .field-icon { @apply pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted transition-colors; margin-top: .1875rem; }
+  .input:focus ~ .field-icon { color: var(--accent); }
+  .label { @apply block text-[13px] font-semibold text-soft transition-colors; }
+  .check { @apply flex items-start gap-2.5 text-sm text-soft cursor-pointer; }
+  .check input { @apply mt-px; }
+
+  /* Surfaces */
+  .card { @apply rounded-2xl border border-line bg-surface shadow-card; }
+  /* A card that lifts toward the pointer. --rx/--ry/--mx/--my are set by lib/motion.ts. */
+  .tilt { transition: transform .25s ease-out, box-shadow .25s ease-out, border-color .25s; transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); position: relative; }
+  .tilt:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--color-line)); box-shadow: var(--shadow-lift); }
+  .tilt::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; opacity: 0; transition: opacity .25s; background: radial-gradient(18rem circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%); }
+  .tilt:hover::after { opacity: 1; }
+
+  .eyebrow { @apply text-[11px] font-bold uppercase tracking-[0.18em] text-muted; }
+  .display { font-family: var(--font-display); @apply font-bold tracking-[-0.035em]; }
+  .wrap { @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8; }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .gradient-text { background: linear-gradient(100deg, #fff 20%, color-mix(in srgb, var(--accent) 45%, #fff) 80%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+  .table { @apply w-full text-left text-sm; }
+  .table th { @apply border-b border-line bg-mist/60 px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted; }
+  .table td { @apply border-b border-line px-4 py-3.5 align-middle; }
+  .table tbody tr:last-child td { border-bottom: 0; }
+  .table tbody tr { @apply transition-colors hover:bg-mist/70; }
+
+  /* On phones a table row becomes a card, with each cell labelled by its column. */
+  @media (max-width: 767px) {
+    .table-cards thead { @apply sr-only; }
+    .table-cards, .table-cards tbody, .table-cards tfoot, .table-cards tr, .table-cards td { display: block; width: 100%; }
+    .table-cards tr { @apply border-b border-line py-2; }
+    .table-cards tr:last-child { border-bottom: 0; }
+    .table-cards td { @apply flex items-start justify-between gap-4 border-0 px-4 py-1.5 text-right; }
+    .table-cards td::before { content: attr(data-label); @apply shrink-0 text-left text-[11px] font-bold uppercase tracking-wider text-muted; }
+    .table-cards td:not([data-label])::before, .table-cards td[data-label=""]::before { content: none; }
+    .table-cards td:not([data-label]), .table-cards td[data-label=""] { @apply block text-left; }
+  }
+
+  /* The thin lane marking used under headings and across dark bands. */
+  .lane { height: 3px; width: 3.5rem; border-radius: 9px; background: var(--accent); }
+  .road { background-image: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.28) 0 28px, transparent 28px 52px); height: 2px; animation: drive 1.6s linear infinite; }
+  .night {
+    background-color: var(--color-ink-950);
+    background-image:
+      radial-gradient(60rem 30rem at 85% -10%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 65%),
+      linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+    background-size: auto, 64px 64px, 64px 64px;
+  }
+  .glass { border: 1px solid rgb(255 255 255 / 0.12); background: rgb(255 255 255 / 0.06); backdrop-filter: blur(10px); }
+
+  dialog.modal { @apply m-auto w-[min(34rem,calc(100vw-1.5rem))] rounded-2xl border border-line bg-surface p-0 text-body shadow-lift; max-height: min(90dvh, 52rem); }
+  dialog.modal-wide { width: min(56rem, calc(100vw - 1.5rem)); }
+  dialog.modal::backdrop { background: rgb(7 11 20 / 0.6); backdrop-filter: blur(4px); }
+  dialog.modal[open] { animation: pop 0.2s ease-out; }
+
+  .skeleton { @apply rounded-lg bg-hover; animation: pulse 1.4s ease-in-out infinite; }
+
+  /* Motion */
+  .rise { animation: rise 0.45s ease-out both; }
+  .pop { animation: pop 0.16s ease-out both; transform-origin: top right; }
+  .stagger > * { animation: rise 0.45s ease-out both; }
+  .stagger > :nth-child(2) { animation-delay: .06s; }
+  .stagger > :nth-child(3) { animation-delay: .12s; }
+  .stagger > :nth-child(4) { animation-delay: .18s; }
+  .stagger > :nth-child(5) { animation-delay: .24s; }
+  .stagger > :nth-child(6) { animation-delay: .3s; }
+  .stagger > :nth-child(n + 7) { animation-delay: .36s; }
+  .bar-x { animation: grow .8s cubic-bezier(.2, .7, .2, 1) both; transform-origin: 0 50%; }
+  .bar-y { animation: grow-up .8s cubic-bezier(.2, .7, .2, 1) both; transform-origin: 50% 100%; }
+  /* Revealed on scroll by <Reveal>. */
+  .reveal { opacity: 0; transform: translateY(28px); transition: opacity .6s ease-out, transform .6s cubic-bezier(.2, .7, .2, 1); }
+  .reveal.is-visible { opacity: 1; transform: none; }
+  /* Reading progress under the public headers, where the browser supports scroll timelines. */
+  .progress { display: none; }
+  @supports (animation-timeline: scroll()) {
+    .progress { display: block; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--accent); transform-origin: 0 50%; animation: grow linear both; animation-timeline: scroll(); }
+  }
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes pulse { 50% { opacity: 0.45; } }
+@keyframes drive { to { background-position-x: -52px; } }
+@keyframes grow-up { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+@media print {
+  header, nav, aside, .no-print { display: none !important; }
+  .card { box-shadow: none; }
+  .reveal { opacity: 1; transform: none; }
+}

@@ -1,0 +1,143 @@
+# Render Blueprint: one free web service that serves both the website and the API at
+# https://ntscarrental.onrender.com.
+#
+# `value` entries are set for you. `sync: false` entries are asked for in the Render dashboard: they are secrets
+# and must never be written in this file. Render asks only when the Blueprint is first created; for a service
+# that already exists, add them under Environment. Leave a feature's keys empty if you do not use it yet.
+services:
+  - type: web
+    name: ntscarrental
+    runtime: python
+    plan: free
+    region: frankfurt # cannot be changed later; choose the one nearest your Neon database
+    buildCommand: bash build.sh
+    startCommand: cd backend && daphne -b 0.0.0.0 -p $PORT config.asgi:application
+    healthCheckPath: /api/v1/health/
+    envVars:
+      # --- Build ---
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      - key: NODE_VERSION
+        value: "22.16.0"
+
+      # --- Django and the public address ---
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_ALLOWED_HOSTS
+        value: ntscarrental.onrender.com
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://ntscarrental.onrender.com
+      - key: FRONTEND_BASE_URL # every email link starts with this
+        value: https://ntscarrental.onrender.com
+      - key: PLATFORM_NAME
+        value: NTSCARRENTAL
+      - key: PLATFORM_BRAND_COLOR
+        value: "#1D4ED8"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: TRUSTED_PROXY_COUNT
+        value: "1"
+      - key: ENABLE_DJANGO_ADMIN
+        value: "false"
+      - key: ENABLE_API_DOCS
+        value: "false"
+
+      # --- Database (Neon) ---
+      - key: DATABASE_URL # required: the pooled connection string
+        sync: false
+      - key: DIRECT_DATABASE_URL # backups: the unpooled connection string
+        sync: false
+      - key: DB_CONN_MAX_AGE
+        value: "0"
+
+      # --- Cache and background work (no worker on the free plan) ---
+      - key: REDIS_URL # optional; leave empty
+        sync: false
+      - key: CACHE_IN_DATABASE
+        value: "true"
+      - key: CELERY_TASK_ALWAYS_EAGER
+        value: "true"
+      - key: RUN_SCHEDULER
+        value: "true"
+
+      # --- Email (Brevo): without these no email is sent ---
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL # a sender verified in Brevo
+        sync: false
+
+      # --- Images and documents (Cloudinary) ---
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: UPLOAD_MAX_IMAGE_BYTES
+        value: "5242880"
+      - key: MAX_REQUEST_BYTES
+        value: "12582912"
+
+      # --- Online payments (Monime): leave the four secrets empty until you take payments ---
+      - key: MONIME_API_KEY
+        sync: false
+      - key: MONIME_SPACE_ID
+        sync: false
+      - key: MONIME_WEBHOOK_SECRET # webhook: https://ntscarrental.onrender.com/api/v1/payments/webhooks/monime/
+        sync: false
+      - key: MONIME_AMOUNT_UNIT # "minor" or "major", only after confirming with Monime
+        sync: false
+      - key: MONIME_BASE_URL
+        value: https://api.monime.io
+      - key: MONIME_VERSION
+        value: caph.2025-08-23
+      - key: PAYMENT_GRACE_MINUTES
+        value: "30"
+      - key: REQUIRE_CASHIER_SHIFT
+        value: "true"
+      - key: MAX_OPEN_HOLDS_PER_CUSTOMER
+        value: "3"
+
+      # --- Backups (Cloudflare R2) ---
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      # 32 or more random characters. Not generated here on purpose: keep your own copy somewhere safe, because
+      # without it no backup can ever be read.
+      - key: BACKUP_ENCRYPTION_KEY
+        sync: false
+      - key: RESTORE_DATABASE_URL # a separate, empty database; never the live one
+        sync: false
+      - key: BACKUP_RETENTION_DAYS
+        value: "30"
+      - key: BACKUP_INTERVAL_HOURS
+        value: "24"
+      - key: PG_DUMP_PATH
+        value: pg_dump
+      - key: PG_RESTORE_PATH
+        value: pg_restore
+
+      # --- Sign-in and accounts ---
+      - key: GOOGLE_OAUTH_CLIENT_ID # only if you add Google sign-in
+        sync: false
+      - key: TERMS_VERSION
+        value: "1"
+      - key: TEMP_PASSWORD_TTL_HOURS
+        value: "48"
+      - key: VERIFICATION_CODE_TTL_MINUTES
+        value: "15"
+      - key: VERIFICATION_MAX_ATTEMPTS
+        value: "5"
+      - key: VERIFICATION_RESEND_COOLDOWN_SECONDS
+        value: "60"
+      - key: LOGIN_LOCKOUT_ATTEMPTS
+        value: "5"
+      - key: LOGIN_LOCKOUT_MINUTES
+        value: "15"
