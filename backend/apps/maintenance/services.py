@@ -7,6 +7,7 @@ from django.db.models import Sum
 from django.utils import timezone
 
 from apps.accounts.models import Role, User
+from apps.accounts.roles import as_each, holding, holds
 from apps.audit import services as audit
 from apps.core.email import send_templated
 from apps.fleet import services as fleet
@@ -174,11 +175,14 @@ def send_reminder_digests(today: date | None = None) -> int:
     today = today or timezone.now().date()
     sent = 0
     for tenant in Tenant.objects.filter(status__in=Tenant.LIVE_STATUSES):
-        managers = User.objects.filter(tenant=tenant, is_active=True,
-                                       role__in=[Role.COMPANY_ADMIN, Role.BRANCH_MANAGER])
+        managers = User.objects.filter(holding(Role.COMPANY_ADMIN, Role.BRANCH_MANAGER), tenant=tenant,
+                                       is_active=True).distinct()
         for user in managers:
-            items = due_items(tenant, branch_id=user.branch_id if user.role == Role.BRANCH_MANAGER else None,
-                              within_days=14, today=today)
+            # Whichever role is in use today, the email covers the widest one the person holds.
+            branch_id = None
+            if not holds(user, Role.COMPANY_ADMIN):
+                branch_id = next(v.branch_id for v in as_each(user) if v.role == Role.BRANCH_MANAGER)
+            items = due_items(tenant, branch_id=branch_id, within_days=14, today=today)
             if not items:
                 continue
             send_templated(

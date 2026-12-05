@@ -35,6 +35,7 @@ function Details({ booking, canManage, onClose }: { booking: Booking; canManage:
     ['Pickup', `${dateTime(booking.start_at)} · ${booking.pickup_branch_name}`], ['Return', `${dateTime(booking.end_at)} · ${booking.return_branch_name}`],
     ['Total', money(booking.total_amount, booking.currency)], ['Deposit', money(booking.deposit_amount, booking.currency)],
     ['Paid', money(booking.amount_paid, booking.currency)], ['Balance due', money(booking.balance_due, booking.currency)],
+    ...(Number(booking.deposit_due) > 0 ? [['of which deposit', money(booking.deposit_due, booking.currency)] as [string, string]] : []),
   ]
   return (
     <Modal wide title={booking.reference} description={<Badge status={booking.status} />} onClose={onClose}>

@@ -23,7 +23,7 @@ services:
       # --- Django and the public address ---
       - key: DJANGO_DEBUG
         value: "false"
-      - key: DJANGO_SECRET_KEY
+      - key: DJANGO_SECRET_KEY # keep it unchanged once set: two-factor sign-in depends on it
         generateValue: true
       - key: DJANGO_ALLOWED_HOSTS
         value: ntscarrental.onrender.com
@@ -80,15 +80,16 @@ services:
       - key: MAX_REQUEST_BYTES
         value: "12582912"
 
-      # --- Online payments (Monime): leave the four secrets empty until you take payments ---
-      - key: MONIME_API_KEY
-        sync: false
-      - key: MONIME_SPACE_ID
-        sync: false
-      - key: MONIME_WEBHOOK_SECRET # webhook: https://ntscarrental.onrender.com/api/v1/payments/webhooks/monime/
-        sync: false
-      - key: MONIME_AMOUNT_UNIT # "minor" or "major", only after confirming with Monime
-        sync: false
+      # --- Online payments (Monime) ---
+      # Optional, add later under Environment: until then online payments are switched off.
+      # - key: MONIME_API_KEY
+      #   sync: false
+      # - key: MONIME_SPACE_ID
+      #   sync: false
+      # - key: MONIME_WEBHOOK_SECRET # webhook: https://ntscarrental.onrender.com/api/v1/payments/webhooks/monime/
+      #   sync: false
+      # - key: MONIME_AMOUNT_UNIT # "minor" or "major", only after confirming with Monime
+      #   sync: false
       - key: MONIME_BASE_URL
         value: https://api.monime.io
       - key: MONIME_VERSION
@@ -113,8 +114,9 @@ services:
       # without it no backup can ever be read.
       - key: BACKUP_ENCRYPTION_KEY
         sync: false
-      - key: RESTORE_DATABASE_URL # a separate, empty database; never the live one
-        sync: false
+      # Optional, add later under Environment: a separate, empty database to restore into, never the live one.
+      # - key: RESTORE_DATABASE_URL
+      #   sync: false
       - key: BACKUP_RETENTION_DAYS
         value: "30"
       - key: BACKUP_INTERVAL_HOURS
@@ -125,8 +127,9 @@ services:
         value: pg_restore
 
       # --- Sign-in and accounts ---
-      - key: GOOGLE_OAUTH_CLIENT_ID # only if you add Google sign-in
-        sync: false
+      # Optional, add later under Environment: only needed for Google sign-in.
+      # - key: GOOGLE_OAUTH_CLIENT_ID
+      #   sync: false
       - key: TERMS_VERSION
         value: "1"
       - key: TEMP_PASSWORD_TTL_HOURS

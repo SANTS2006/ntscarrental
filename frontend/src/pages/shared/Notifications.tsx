@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorText } from '../../lib/api'
 import { NoteList, useVisitNote, type Note } from '../../lib/NotificationBell'
 import { usePage, PAGE_SIZE } from '../../ui/lists'
-import { Card, Pager, Skeleton, Tabs } from '../../ui/kit'
+import { Card, Pager, Tabs } from '../../ui/kit'
+import { Loader } from '../../ui/Loader'
 import { useFeedback } from '../../ui/feedback'
 
 interface Preference { category: string; label: string; in_app: boolean; email: boolean }
@@ -29,12 +30,12 @@ export function NotificationCentre() {
       </div>
       {tab === 'all' ? (
         <Card flush>
-          {notes.isLoading ? <Skeleton className="p-4" /> : <NoteList notes={notes.rows} onOpen={visit} />}
+          {notes.isLoading ? <Loader variant="table" /> : <NoteList notes={notes.rows} onOpen={visit} />}
           <Pager page={notes.page} total={notes.count} size={PAGE_SIZE} onPage={notes.setPage} />
         </Card>
       ) : (
         <Card title="How to reach you" description="Choose what appears in the app and what is also emailed." flush>
-          {prefs.isLoading && <Skeleton className="p-4" />}
+          {prefs.isLoading && <Loader variant="table" />}
           <ul className="divide-y divide-line">
             {prefs.data?.map((p) => (
               <li key={p.category} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm">

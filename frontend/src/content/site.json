@@ -1,0 +1,72 @@
+{
+  "features": [
+    {
+      "title": "Fleet management",
+      "text": "Vehicles, categories, branches, photos and live availability in one place."
+    },
+    {
+      "title": "Online bookings",
+      "text": "Customers search real availability and reserve on your own branded website."
+    },
+    {
+      "title": "Payments and deposits",
+      "text": "Mobile money and cash with receipts, a separate deposit ledger and refunds."
+    },
+    {
+      "title": "Agreements and inspections",
+      "text": "E-signed agreements, handover and return checks with an audit trail."
+    },
+    {
+      "title": "Multi-branch operations",
+      "text": "Branch managers see only their branch; owners see everything."
+    },
+    {
+      "title": "Staff and payroll",
+      "text": "Roles and permissions, salary structures and payslips."
+    },
+    {
+      "title": "Maintenance",
+      "text": "Scheduled work blocks the vehicle, with costs and document reminders."
+    },
+    {
+      "title": "Isolation by design",
+      "text": "Every company’s records are separated and checked on the server."
+    }
+  ],
+  "steps": [
+    [
+      "Register",
+      "We create your company and email your administrator a secure first sign-in."
+    ],
+    [
+      "Set up",
+      "Add branches, vehicles, staff and your pricing rules."
+    ],
+    [
+      "Go live",
+      "Your branded website opens for customers to search and book."
+    ],
+    [
+      "Operate",
+      "Your team handles pickups, returns and payments from role-based dashboards."
+    ]
+  ],
+  "faq": [
+    [
+      "Does each company get its own website?",
+      "Yes. Every registered company receives a branded public website and its own management system."
+    ],
+    [
+      "Can one company see another company’s data?",
+      "No. Data is isolated per company and enforced on the server."
+    ],
+    [
+      "How do customers pay?",
+      "Through the payment methods your company enables, such as mobile money, or in cash at your office."
+    ],
+    [
+      "How do I sign my company up?",
+      "Contact us. We create the company and email its administrator a first sign-in with a temporary password."
+    ]
+  ]
+}

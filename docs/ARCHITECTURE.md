@@ -31,7 +31,10 @@ their branch.
 | offerings | services, enquiries, QR catalogue |
 | notifications | in-app notices, live socket, reminders |
 | backups | encrypted backup, verification, restore |
-| audit | append-only record of actions |
+| audit | append-only record of actions and the log screen |
+| billing | subscription invoices, checkouts, plan limits |
+| feedback | reviews and support tickets |
+| monitoring | recorded errors and request statistics |
 
 Business rules live in each app's `services.py`; views check permission and shape requests.
 
@@ -60,4 +63,4 @@ PayrollRun 1-* PayrollItem (a paid item is the payslip)
 - The frontend downloads each screen when first opened.
 - Reports are calculated on request; `vehicle profitability`, `deposits held` and similar read all matching rows
   into memory. Not load-tested: measure before expecting very large companies.
-- Response caching of public pages is not implemented.
+- Public pages written by the server are cached for 60 seconds, anonymous public data for 30.

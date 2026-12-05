@@ -27,4 +27,6 @@ inbox_urlpatterns = inbox_router.urls
 
 company_urlpatterns = [
     path("site/", views.CompanySiteView.as_view(), name="company-site"),
+    path("settings/", views.CompanySettingsView.as_view(), name="company-settings"),
+    path("logo/", views.CompanyLogoView.as_view(), name="company-logo"),
 ]

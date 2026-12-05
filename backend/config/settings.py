@@ -57,6 +57,9 @@ INSTALLED_APPS = [
     "apps.customers",
     "apps.reservations",
     "apps.payments",
+    "apps.billing",
+    "apps.feedback",
+    "apps.monitoring",
     "apps.rentals",
     "apps.maintenance",
     "apps.reports",
@@ -70,6 +73,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "apps.core.middleware.SecurityHeadersMiddleware",
+    "apps.monitoring.capture.MetricsMiddleware",
     "apps.core.middleware.RequestSizeLimitMiddleware",
     "apps.core.middleware.SameOriginMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -80,6 +84,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "apps.core.middleware.MaintenanceMiddleware",
     "apps.core.middleware.TenantContextMiddleware",
 ]
 
@@ -171,6 +176,10 @@ CELERY_BEAT_SCHEDULE = {
 }
 CELERY_BEAT_SCHEDULE["reconcile-pending-payments"] = {"task": "apps.payments.tasks.reconcile_pending_payments",
                                                       "schedule": 300.0}
+CELERY_BEAT_SCHEDULE["reconcile-subscription-payments"] = {
+    "task": "apps.billing.tasks.reconcile_subscription_payments", "schedule": 300.0}
+CELERY_BEAT_SCHEDULE["subscription-renewals"] = {
+    "task": "apps.billing.tasks.send_subscription_renewals", "schedule": 86400.0}
 # --- Monime (secrets from env only). MONIME_AMOUNT_UNIT must be set to "minor" or "major" after confirming with Monime ---
 MONIME_API_KEY = env("MONIME_API_KEY", default="")
 MONIME_SPACE_ID = env("MONIME_SPACE_ID", default="")
@@ -187,10 +196,13 @@ CELERY_BEAT_SCHEDULE["expired-tokens"] = {"task": "apps.accounts.tasks.flush_exp
 CELERY_BEAT_SCHEDULE["scheduled-reports"] = {"task": "apps.reports.tasks.send_scheduled_reports", "schedule": 3600.0}
 CELERY_BEAT_SCHEDULE["database-backup"] = {"task": "apps.backups.tasks.scheduled_backup",
                                           "schedule": BACKUP_INTERVAL_HOURS * 3600.0}
+CELERY_BEAT_SCHEDULE["prune-monitoring"] = {"task": "apps.monitoring.tasks.prune_monitoring", "schedule": 86400.0}
 MAX_OPEN_HOLDS_PER_CUSTOMER = env.int("MAX_OPEN_HOLDS_PER_CUSTOMER", default=3)
 
 # --- Auth ---
 AUTH_USER_MODEL = "accounts.User"
+AUTHENTICATION_BACKENDS = ["apps.accounts.backends.PlatformBackend"]
+SILENCED_SYSTEM_CHECKS = ["auth.W004"]  # the email is unique per company, not across the whole platform
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
@@ -233,7 +245,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle", "rest_framework.throttling.UserRateThrottle"],
     "NUM_PROXIES": TRUSTED_PROXY_COUNT,  # otherwise a forged X-Forwarded-For would dodge every limit
     "DEFAULT_THROTTLE_RATES": {"admin_write": "120/hour", "webhook": "600/min", "anon": "60/min", "user": "300/min", "login": "10/min", "session": "120/min", "enquiry": "10/hour", "sensitive": "10/hour",
-                               "register": "10/hour", "booking": "20/hour", "payment": "20/hour", "quote": "60/hour", "verify": "10/min", "resend": "5/hour", "reset": "5/hour", "avatar": "20/hour", "contact": "10/hour"},
+                               "register": "10/hour", "booking": "20/hour", "payment": "20/hour", "quote": "60/hour", "verify": "10/min", "resend": "5/hour", "reset": "5/hour", "avatar": "20/hour", "two_factor": "20/hour", "contact": "10/hour"},
 }
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
@@ -254,7 +266,8 @@ SESSION_COOKIE_SAMESITE = "Strict"
 CSRF_COOKIE_SAMESITE = "Strict"
 SESSION_COOKIE_HTTPONLY = True
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
-SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
+# Google's sign-in window must be able to answer the page that opened it.
+SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups" if GOOGLE_OAUTH_CLIENT_ID else "same-origin"
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 if not DEBUG:
     SECURE_SSL_REDIRECT = True
@@ -287,8 +300,9 @@ LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"}},
-    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
-    "root": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"},
+                 "errors": {"class": "apps.monitoring.capture.ErrorRecorder", "level": "ERROR"}},
+    "root": {"handlers": ["console", "errors"], "level": env("LOG_LEVEL", default="INFO")},
 }
 
 # --- File storage: Cloudinary (images, documents). Backups use Cloudflare R2 (added with the backup module). ---

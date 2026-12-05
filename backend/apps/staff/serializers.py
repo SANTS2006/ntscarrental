@@ -14,13 +14,19 @@ class StaffSerializer(serializers.ModelSerializer):
     employment_date = serializers.DateField(source="staff_profile.employment_date", read_only=True)
     employment_status = serializers.CharField(source="staff_profile.employment_status", read_only=True)
     extra_permissions = serializers.ListField(source="staff_profile.extra_permissions", read_only=True)
+    other_roles = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = ["id", "email", "full_name", "phone", "role", "branch", "branch_name", "is_active",
                   "must_change_password", "employment_id", "employment_date", "employment_status",
-                  "extra_permissions", "created_at"]
+                  "extra_permissions", "other_roles", "created_at"]
         read_only_fields = fields
+
+    def get_other_roles(self, obj):
+        return [{"role": r.role, "branch": str(r.branch_id) if r.branch_id else None,
+                 "branch_name": r.branch.name if r.branch else None, "extra_permissions": r.extra_permissions}
+                for r in sorted(obj.other_roles.all(), key=lambda r: r.role)]
 
 
 class StaffWriteSerializer(serializers.Serializer):
@@ -47,7 +53,7 @@ class StaffWriteSerializer(serializers.Serializer):
 
     def validate_email(self, value):
         value = value.lower()
-        qs = User.objects.filter(email=value)
+        qs = User.objects.filter(email=value, tenant=self.actor.tenant)
         if self.instance:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
@@ -93,3 +99,30 @@ class StaffUpdateSerializer(StaffWriteSerializer):
     email = serializers.EmailField(read_only=True)
     full_name = serializers.CharField(max_length=150, required=False)
     role = serializers.ChoiceField(choices=sorted(services.STAFF_ROLES), required=False)
+
+
+class RoleEntrySerializer(serializers.Serializer):
+    role = serializers.ChoiceField(choices=sorted(services.STAFF_ROLES))
+    branch = serializers.PrimaryKeyRelatedField(queryset=Branch.objects.none(), required=False, allow_null=True,
+                                                default=None)
+    extra_permissions = serializers.ListField(child=serializers.CharField(), required=False, default=list)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["branch"].queryset = Branch.objects.for_tenant(self.context["request"].user.tenant).filter(
+            is_active=True)
+
+    def validate_extra_permissions(self, value):
+        unknown = set(value) - set(PERMISSIONS)
+        if unknown:
+            raise serializers.ValidationError(f"Unknown permissions: {sorted(unknown)}")
+        return sorted(set(value))
+
+    def validate(self, attrs):
+        if attrs["role"] in BRANCH_RESTRICTED_ROLES and attrs["branch"] is None:
+            raise serializers.ValidationError({"branch": "This role must be assigned to a branch."})
+        if attrs["role"] not in BRANCH_RESTRICTED_ROLES:
+            attrs["branch"] = None
+        if attrs["role"] == Role.COMPANY_ADMIN:
+            attrs["extra_permissions"] = []  # already holds every permission
+        return attrs

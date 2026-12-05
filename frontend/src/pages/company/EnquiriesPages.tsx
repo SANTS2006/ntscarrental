@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, ImageUp, Inbox, Plus, QrCode } from 'lucide-react'
@@ -114,8 +114,18 @@ export function ServicesPage() {
 function ConvertModal({ request, onClose }: { request: Request; onClose: () => void }) {
   const qc = useQueryClient()
   const { toast } = useFeedback()
-  const vehicles = useQuery({ queryKey: ['vehicles'], queryFn: () => fetchAll<Named>('/vehicles/') })
-  const f = useForm({ defaultValues: { vehicle: request.vehicle ?? '', pickup: `${request.event_date}T09:00`, return: '', customer_email: request.email, accept_terms: false } })
+  const f = useForm({ defaultValues: { vehicle: '', pickup: `${request.event_date}T09:00`, return: '', customer_email: request.email, accept_terms: false } })
+  // Only vehicles free for the chosen period are offered; the server checks again when the booking is made.
+  const [pickup, ret, chosen] = f.watch(['pickup', 'return', 'vehicle'])
+  const period = pickup && ret && ret > pickup ? new URLSearchParams({ pickup, return: ret }).toString() : ''
+  const vehicles = useQuery({ queryKey: ['available', period], queryFn: () => api<Named[]>(`/availability/?${period}`), enabled: !!period })
+  const free = vehicles.data
+  useEffect(() => {
+    if (!free) return
+    if (chosen && !free.some((v) => v.id === chosen)) f.setValue('vehicle', '')
+    else if (!chosen && request.vehicle && free.some((v) => v.id === request.vehicle)) f.setValue('vehicle', request.vehicle)
+  }, [free, chosen, request.vehicle, f])
+  const hint = !period ? 'Set the pickup and return times first' : vehicles.isLoading ? 'Checking availability…' : free && !free.length ? 'No vehicle is free for this period' : 'Select'
   const convert = useMutation({
     mutationFn: (v: object) => api(`/event-requests/${request.id}/convert/`, { method: 'POST', json: v }),
     onSuccess: () => { toast('Reservation created. It is awaiting payment.'); qc.invalidateQueries({ queryKey: ['requests'] }); qc.invalidateQueries({ queryKey: ['bookings'] }); onClose() },
@@ -125,9 +135,12 @@ function ConvertModal({ request, onClose }: { request: Request; onClose: () => v
     <Modal wide title={`Create a reservation from ${request.reference}`} description="The customer needs an account with licence details. The price comes from your standard rates." onClose={onClose}>
       <form onSubmit={f.handleSubmit((v) => convert.mutate(v))} className="grid gap-4 sm:grid-cols-2">
         <Field label="Customer account email" required type="email" {...f.register('customer_email')} />
-        <Select label="Vehicle" required {...f.register('vehicle')}><option value="">Select</option>{vehicles.data?.results.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</Select>
         <Field label="Pickup" required type="datetime-local" {...f.register('pickup')} />
         <Field label="Return" required type="datetime-local" {...f.register('return')} />
+        <div className="sm:col-span-2">
+          <Select label="Vehicle" required {...f.register('vehicle')}><option value="">{hint}</option>{free?.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</Select>
+          {vehicles.isError && <Alert tone="error">{errorText(vehicles.error)}</Alert>}
+        </div>
         <label className="check sm:col-span-2"><input type="checkbox" required {...f.register('accept_terms')} />The customer has accepted the rental terms</label>
         <button disabled={convert.isPending} className="btn-primary sm:col-span-2">{convert.isPending ? 'Creating…' : 'Create reservation'}</button>
       </form>

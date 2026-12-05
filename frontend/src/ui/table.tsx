@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react'
-import { Empty, Skeleton } from './kit'
+import { Empty } from './kit'
+import { Loader } from './Loader'
 
 export interface Column<T> {
   header: string
@@ -16,7 +17,7 @@ export function DataTable<T>({ rows, columns, rowKey, loading, empty, caption }:
   empty: { title: string; text?: string; icon?: ReactNode; action?: ReactNode }
   caption: string
 }) {
-  if (loading) return <Skeleton className="p-4" />
+  if (loading) return <Loader variant="table" />
   if (!rows?.length) return <Empty title={empty.title} icon={empty.icon} action={empty.action}>{empty.text}</Empty>
   return (
     <div className="overflow-x-auto">

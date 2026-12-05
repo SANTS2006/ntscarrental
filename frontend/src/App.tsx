@@ -4,7 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from './lib/auth'
 import { LoadError } from './lib/LoadError'
 import { FeedbackProvider } from './ui/feedback'
-import { Skeleton } from './ui/kit'
+import { MaintenanceGate } from './ui/Maintenance'
+import { Loader } from './ui/Loader'
 
 // Each screen is downloaded only when it is first opened, so visitors never fetch the management system.
 function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
@@ -78,10 +79,17 @@ const ServicesPage = page(() => import('./pages/company/EnquiriesPages'), 'Servi
 const PayrollPage = page(() => import('./pages/company/PayrollPage'), 'PayrollPage')
 const MySalaryPage = page(() => import('./pages/company/PayrollPage'), 'MySalaryPage')
 const CompanyPricingPage = page(() => import('./pages/company/PricingPage'), 'PricingPage')
+const CompanySettingsPage = page(() => import('./pages/company/CompanySettingsPage'), 'CompanySettingsPage')
 const CompanySiteSettings = page(() => import('./pages/company/CompanySiteSettings'), 'CompanySiteSettings')
 const ConsoleNotifications = page(() => import('./pages/shared/StaffPages'), 'ConsoleNotifications')
 const ConsoleAccount = page(() => import('./pages/shared/StaffPages'), 'ConsoleAccount')
 const ContactMessagesPage = page(() => import('./pages/shared/ContactMessages'), 'ContactMessagesPage')
+const AuditLogPage = page(() => import('./pages/shared/AuditLogPage'), 'AuditLogPage')
+const CompanySupportPage = page(() => import('./pages/company/FeedbackPages'), 'CompanySupportPage')
+const CompanyReviewsPage = page(() => import('./pages/company/FeedbackPages'), 'CompanyReviewsPage')
+const BillingPage = page(() => import('./pages/company/BillingPage'), 'BillingPage')
+const MonitoringPage = page(() => import('./pages/platform/MonitoringPage'), 'MonitoringPage')
+const InvoicesPage = page(() => import('./pages/platform/InvoicesPage'), 'InvoicesPage')
 
 // Platform
 const PlatformLayout = page(() => import('./pages/platform/PlatformPages'), 'PlatformLayout')
@@ -100,7 +108,8 @@ export default function App() {
         <FeedbackProvider>
           <BrowserRouter>
             <LoadError>
-              <Suspense fallback={<div className="mx-auto max-w-5xl p-8"><Skeleton rows={6} /></div>}>
+            <MaintenanceGate>
+              <Suspense fallback={<Loader variant="full" />}>
                 <Routes>
                   {/* Central platform website (the homepage). There is deliberately no login link in its navbar. */}
                   <Route element={<CentralLayout />}>
@@ -128,6 +137,9 @@ export default function App() {
                     <Route path="messages" element={<ContactMessagesPage />} />
                     <Route path="settings" element={<PlatformSettingsPage />} />
                     <Route path="backups" element={<BackupsPage />} />
+                    <Route path="billing" element={<InvoicesPage />} />
+                    <Route path="health" element={<MonitoringPage />} />
+                    <Route path="audit" element={<AuditLogPage />} />
                     <Route path="account" element={<ConsoleAccount />} />
                   </Route>
 
@@ -151,6 +163,11 @@ export default function App() {
                     <Route path="branches" element={<BranchesPage />} />
                     <Route path="staff" element={<StaffPage />} />
                     <Route path="services" element={<ServicesPage />} />
+                    <Route path="settings" element={<CompanySettingsPage />} />
+                    <Route path="billing" element={<BillingPage />} />
+                    <Route path="support" element={<CompanySupportPage />} />
+                    <Route path="reviews" element={<CompanyReviewsPage />} />
+                    <Route path="audit" element={<AuditLogPage />} />
                     <Route path="site" element={<CompanySiteSettings />} />
                     <Route path="messages" element={<ContactMessagesPage />} />
                     <Route path="notifications" element={<ConsoleNotifications />} />
@@ -189,6 +206,7 @@ export default function App() {
                   <Route path="*" element={<NotFound />} />
                 </Routes>
               </Suspense>
+            </MaintenanceGate>
             </LoadError>
           </BrowserRouter>
         </FeedbackProvider>

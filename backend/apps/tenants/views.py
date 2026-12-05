@@ -1,30 +1,37 @@
 from datetime import timedelta
 
-from django.db.models import Count, Prefetch
+from django.db.models import Count, Prefetch, Q, Sum
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
 from rest_framework.throttling import UserRateThrottle
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from django.conf import settings
+from django.core.cache import cache
 from django.http import HttpResponse
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.generics import ListAPIView, RetrieveAPIView
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core import storage
+from apps.core.middleware import MAINTENANCE_CACHE_KEY
 from apps.core.throttling import SensitiveWriteThrottle
 from apps.accounts.models import Role, User
+from apps.accounts.roles import holding
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
+from apps.billing.models import SubscriptionInvoice
 from apps.core.permissions import CustomerEmailVerified, HasRole, IsPlatformAdmin, PasswordChangeNotRequired
 
 from . import services
-from .models import PlatformSettings, SubscriptionPlan, Tenant, TenantSite
+from .models import PlatformSettings, SubscriptionPlan, Tenant, TenantSettings, TenantSite
 from .serializers import (CompanyBrandingSerializer, PlatformSettingsSerializer, PublicPlanSerializer,
                           PublicPlatformSerializer, PublicTenantSerializer, SubscriptionPlanSerializer,
-                          TenantRegistrationSerializer, TenantSerializer, TenantSiteSerializer)
+                          TenantRegistrationSerializer, TenantSerializer, TenantSettingsSerializer,
+                          TenantSiteSerializer)
 
 PLATFORM_ONLY = [IsAuthenticated, PasswordChangeNotRequired, IsPlatformAdmin]
 
@@ -37,12 +44,16 @@ class TenantViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Upd
     permission_classes = PLATFORM_ONLY
     serializer_class = TenantSerializer
     filterset_fields = ["status", "country", "plan"]
-    search_fields = ["name", "slug"]
     http_method_names = ["get", "post", "patch", "head", "options"]
 
     def get_queryset(self):
-        admins = User.objects.filter(role=Role.COMPANY_ADMIN).order_by("created_at")
-        return Tenant.objects.select_related("plan").prefetch_related(Prefetch("users", admins, to_attr="admins"))
+        admins = User.objects.filter(holding(Role.COMPANY_ADMIN)).distinct().order_by("created_at")
+        qs = Tenant.objects.select_related("plan").prefetch_related(Prefetch("users", admins, to_attr="admins"))
+        term = self.request.query_params.get("search", "").strip()[:100]
+        if term and self.action == "list":  # company name, address or an administrator's email, never a customer's
+            qs = qs.filter(Q(name__icontains=term) | Q(slug__icontains=term)
+                           | Q(pk__in=admins.filter(email__icontains=term).values("tenant_id")))
+        return qs
 
     def create(self, request):
         serializer = TenantRegistrationSerializer(data=request.data)
@@ -99,6 +110,7 @@ class PlatformSettingsView(APIView):
         serializer = PlatformSettingsSerializer(obj, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
+        cache.delete(MAINTENANCE_CACHE_KEY)
         audit.record("platform.settings_changed", request=request, resource=obj, before=before,
                      after=dict(serializer.data))
         return Response(serializer.data)
@@ -119,7 +131,7 @@ def _fleet_and_booking_totals() -> dict:
 
 
 class PlatformDashboardView(APIView):
-    """Only metrics backed by real data. Subscription revenue is added with subscription billing."""
+    """Only metrics backed by real data."""
 
     permission_classes = PLATFORM_ONLY
 
@@ -137,6 +149,11 @@ class PlatformDashboardView(APIView):
                 "trial": by_status.get(Tenant.Status.TRIAL, 0),
             },
             "customers_total": User.objects.filter(role=Role.CUSTOMER).count(),
+            # Paid subscription invoices only, one total per currency: amounts are never added across them.
+            "subscription_revenue": [
+                {"currency": r["currency"], "total": f'{r["total"]:.2f}'}
+                for r in SubscriptionInvoice.objects.filter(status=SubscriptionInvoice.Status.PAID)
+                .values("currency").annotate(total=Sum("amount")).order_by("currency")],
             **_fleet_and_booking_totals(),
             "registration_trend": [{"month": r["month"].strftime("%Y-%m"), "count": r["n"]} for r in trend],
             "recent_registrations": TenantSerializer(
@@ -174,6 +191,64 @@ class PublicPlansView(ListAPIView):
     serializer_class = PublicPlanSerializer
     queryset = SubscriptionPlan.objects.filter(is_active=True)
     pagination_class = None
+
+
+class CompanyAdminView(APIView):
+    """Something a company administrator does to their OWN company: there is no id in the URL to tamper with."""
+
+    permission_classes = [IsAuthenticated, PasswordChangeNotRequired, CustomerEmailVerified, HasRole]
+    allowed_roles = {Role.COMPANY_ADMIN}
+    throttle_classes = [UserRateThrottle, SensitiveWriteThrottle]
+
+    def tenant(self, request):
+        if request.user.tenant is None:
+            raise PermissionDenied("Platform administrators manage companies from the platform console.")
+        return request.user.tenant
+
+
+class CompanySettingsView(CompanyAdminView):
+    """Currency, tax, time zone and booking rules."""
+
+    def get(self, request):
+        obj, _ = TenantSettings.objects.get_or_create(tenant=self.tenant(request))
+        return Response(TenantSettingsSerializer(obj).data)
+
+    def patch(self, request):
+        tenant = self.tenant(request)
+        obj, _ = TenantSettings.objects.get_or_create(tenant=tenant)
+        before = dict(TenantSettingsSerializer(obj).data)
+        serializer = TenantSettingsSerializer(obj, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        audit.record("tenant.settings_changed", request=request, tenant=tenant, resource=tenant,
+                     before=before, after=dict(serializer.data))
+        return Response(serializer.data)
+
+
+class CompanyLogoView(CompanyAdminView):
+    parser_classes = [MultiPartParser]
+
+    def post(self, request):
+        tenant = self.tenant(request)
+        file = request.FILES.get("file")
+        if file is None:
+            raise ValidationError({"file": "Choose an image to upload."})
+        try:
+            public_id = storage.upload_logo(file, tenant=tenant)
+        except storage.UploadError as exc:
+            raise ValidationError({"file": str(exc)})
+        return self._replace(request, tenant, public_id, "tenant.logo_updated")
+
+    def delete(self, request):
+        return self._replace(request, self.tenant(request), "", "tenant.logo_removed")
+
+    def _replace(self, request, tenant, public_id, action):
+        old, tenant.logo = tenant.logo, public_id
+        tenant.save(update_fields=["logo", "updated_at"])
+        if old:
+            storage.delete_asset(old)
+        audit.record(action, request=request, tenant=tenant, resource=tenant)
+        return Response({"logo": storage.public_url(public_id)})
 
 
 class CompanySiteView(APIView):

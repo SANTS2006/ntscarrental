@@ -6,7 +6,8 @@ import { fetchAll } from '../../lib/paging'
 import { useAuth } from '../../lib/auth'
 import { VehiclePhoto } from '../../ui/art'
 import { money, words } from '../../ui/format'
-import { Alert, Badge, Card, Empty, Field, PageHeader, Pager, SearchBox, Skeleton } from '../../ui/kit'
+import { Alert, Badge, Card, Empty, Field, PageHeader, Pager, SearchBox } from '../../ui/kit'
+import { Loader } from '../../ui/Loader'
 import { Modal, useFeedback } from '../../ui/feedback'
 import { useSlice } from '../../ui/lists'
 import type { Named } from '../shared/types'
@@ -81,7 +82,7 @@ export function VehiclesPage() {
         {select('Filter by branch', branch, setBranch, 'All branches', unique('branch_name'))}
       </div>
       {vehicles.isError && <Alert tone="error">{errorText(vehicles.error)}</Alert>}
-      {vehicles.isLoading ? <Skeleton rows={6} /> : list.total === 0 ? <Card><Empty icon={<Car size={20} />} title={rows?.length ? 'No vehicles match' : 'No vehicles yet'} /></Card> : (
+      {vehicles.isLoading ? <Loader variant="page" /> : list.total === 0 ? <Card><Empty icon={<Car size={20} />} title={rows?.length ? 'No vehicles match' : 'No vehicles yet'} /></Card> : (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {list.rows?.map((v) => (
             <li key={v.id} className="card flex flex-col overflow-hidden">

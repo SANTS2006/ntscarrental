@@ -9,7 +9,7 @@ import { EditableAvatar } from './Avatar'
 import { ROLE_LABELS } from './format'
 import { ThemeToggle } from './ThemeToggle'
 import { UserMenu } from './UserMenu'
-import { Skeleton } from './kit'
+import { Loader } from './Loader'
 
 export interface NavItem { to: string; label: string; icon: ReactNode; end?: boolean; show?: boolean; count?: number }
 export interface NavGroup { title: string; items: NavItem[] }
@@ -92,7 +92,7 @@ export function AppShell({ groups, brand, home, accountPath, website, notificati
         <UserMenu links={[{ to: accountPath, label: 'Account', icon: <UserCog size={16} /> }]} />
       </header>
       <main className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
-        <div key={pathname} className={`rise ${stacked ? 'space-y-5' : ''}`}><Suspense fallback={<Skeleton rows={6} />}><Outlet context={context} /></Suspense></div>
+        <div key={pathname} className={`rise ${stacked ? 'space-y-5' : ''}`}><Suspense fallback={<Loader variant="page" />}><Outlet context={context} /></Suspense></div>
       </main>
     </div>
   )

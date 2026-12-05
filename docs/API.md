@@ -15,7 +15,40 @@ If `user.must_change_password`, only `auth/me/`, `auth/change-password/` and log
 
 ## Company websites
 Send `X-Tenant-Slug: <slug>` on login, registration and Google sign-in. Public data is under
-`public/tenants/<slug>/`.
+`public/tenants/<slug>/`. Anonymous `public/platform`, `plans`, `tenants/<slug>` and its `categories`, `branches`
+and `reviews` may be cached for 30 seconds; everything else is `no-store`.
+
+## Other sign-in answers
+- 409 `choose_company`: the email has accounts at several companies; `details` lists `{slug, name}`. Send the login
+  again with `X-Tenant-Slug`.
+- 401 `two_factor_required`: the password was right; send the login again with `otp` (6 digits or a backup code).
+- Two-factor (not for customers): `GET auth/two-factor/`, then `setup/` `{password}`, `enable/` `{code}`,
+  `disable/` and `backup-codes/` `{password, code}`. A company administrator can
+  `POST staff/{id}/reset-two-factor/`; on the server, `manage.py reset_two_factor <email>`.
+
+## Switching roles
+`user.roles` lists `{role, branch_name, active}`; `user.role` and `user.permissions` describe the role in use.
+`POST auth/switch-role/` `{role}` returns the updated user (403 `role_not_held` otherwise). A company administrator
+sets a person's roles with `PUT staff/{id}/roles/` `{roles: [{role, branch, extra_permissions}]}`; staff records show
+the unused ones as `other_roles`. A wrong or already used code at sign-in answers 401 `two_factor_required` with a
+message saying so.
+
+## Maintenance mode
+While on, the API answers 503 `maintenance` to everyone but the platform administrator. Health checks, public
+platform details, payment webhooks and sign-in and password routes keep working.
+
+## Company settings, billing, feedback and records
+- `GET/PATCH company/settings/` and `POST/DELETE company/logo/` (company administrator).
+- `GET company/subscription/`, `POST company/subscription/checkout/` `{plan: <code>}`. The server sets the price;
+  503 `gateway_unavailable` when Monime is not configured.
+- `GET/POST platform/invoices/`, `POST platform/invoices/{id}/record-payment/` `{method, reference}`
+  (`bank_transfer`, `cash`, `mobile_money`, `other`) and `.../void/`.
+- `reviews/` (+ `{id}/reply|hide|publish`), `support-tickets/` (+ `{id}/reply|close`),
+  `public/tenants/<slug>/reviews/`.
+- `GET audit-logs/?search=&from=&to=&tenant=`: platform administrator all, company administrator their own.
+- `GET platform/monitoring/`, `POST platform/monitoring/errors/{id}/resolve/`.
+- `GET staff/roles/` returns the permission names and each role's defaults.
+- `payments/?search=` and `platform/tenants/?search=` search on the server.
 
 Browsers may only change data from the site's own address (or one listed in `CORS_ALLOWED_ORIGINS`); anything
 else gets 403 `cross_origin`.
@@ -50,17 +83,14 @@ then `{"type":"notification","data":...}`. Reconnect with a fresh token when clo
 (layout, form fields, dialogs and toasts, tables, charts); colours and component classes are in
 `frontend/src/index.css`.
 
-Not provided by the API, so the interface has no screen for them: audit-log listing, support tickets, reviews,
-logo upload, company operational settings, role definitions (copied into
-`frontend/src/pages/company/permissions.ts`).
-
 ## Endpoints
 | Area | Paths (under `/api/v1/`) |
 |---|---|
 | Health | `health/`, `health/ready/` |
-| Account | `auth/login, google, register, verify-email, resend-code, password-reset/*, session/*, me, me/avatar, change-password, change-email/*, deactivate, logout, logout-all, sessions` |
-| Platform | `platform/dashboard, settings, tenants, tenants/{id}/suspend|reactivate, plans`; `backups/` |
-| Company | `company/site`, `branches`, `staff`, `customers` |
+| Account | `auth/login, switch-role, two-factor/*, google, register, verify-email, resend-code, password-reset/*, session/*, me, me/avatar, change-password, change-email/*, deactivate, logout, logout-all, sessions` |
+| Platform | `platform/dashboard, settings, tenants, tenants/{id}/suspend|reactivate, plans, invoices, monitoring`; `backups/`, `audit-logs` |
+| Company | `company/site, settings, logo, subscription`, `branches`, `staff` (+ `roles`), `customers` |
+| Feedback | `reviews`, `support-tickets` |
 | Fleet | `vehicles` (+ `images, blocks, set-status, transfer`), `vehicle-categories`, `availability` |
 | Booking | `quotations`, `reservations` (+ `cancel`), `extras`, `pricing-rules` |
 | Money | `payments` (+ `initiate, record, webhooks/monime`), `receipts`, `refunds` (+ `approve, reject, process`), `shifts` |

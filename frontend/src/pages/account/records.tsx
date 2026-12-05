@@ -11,7 +11,8 @@ import { fetchAll } from '../../lib/paging'
 import type { TenantSiteData } from '../../lib/site'
 import { VehiclePhoto } from '../../ui/art'
 import { date, dateTime, money, words } from '../../ui/format'
-import { Badge, Card, Empty, Field, PageHeader, Pager, Select, Skeleton } from '../../ui/kit'
+import { Badge, Card, Empty, Field, PageHeader, Pager, Select } from '../../ui/kit'
+import { Loader } from '../../ui/Loader'
 import { useFeedback } from '../../ui/feedback'
 import { PAGE_SIZE, usePage } from '../../ui/lists'
 import { DataTable } from '../../ui/table'
@@ -141,7 +142,7 @@ export function AccountSaved() {
   return (
     <>
       <PageHeader title="Saved cars" />
-      {saved.isLoading && <Skeleton rows={3} />}
+      {saved.isLoading && <Loader variant="block" />}
       {saved.data?.results.length === 0 && (
         <Card><Empty icon={<Heart size={20} />} title="You have not saved any vehicles" action={<Link to={`/rentals/${t.slug}/vehicles`} className="btn-secondary btn-sm">Browse vehicles</Link>}>Use “Save” on a vehicle to keep it here.</Empty></Card>
       )}

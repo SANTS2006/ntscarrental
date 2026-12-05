@@ -1,17 +1,18 @@
-import { useState } from 'react'
+import { useDeferredValue, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate } from 'react-router-dom'
-import { Building2, CalendarDays, Car, DatabaseBackup, ExternalLink, LayoutDashboard, Layers, Mail, Plus, Settings, ShieldAlert, Users } from 'lucide-react'
+import { Activity, Building2, CalendarDays, Car, DatabaseBackup, ExternalLink, History, LayoutDashboard, Layers, Mail, Plus, ReceiptText, Settings, ShieldAlert, Users } from 'lucide-react'
 import { api, errorText } from '../../lib/api'
 import { fetchAll } from '../../lib/paging'
 import { useAuth } from '../../lib/auth'
 import { useUnreadMessages } from '../../lib/contactMessages'
 import { BarList, ColumnChart, Donut } from '../../ui/charts'
 import { date, money, words } from '../../ui/format'
-import { Alert, Badge, Card, Field, PageHeader, Pager, SearchBox, Select, Skeleton, Stat, StatGrid } from '../../ui/kit'
+import { Alert, Badge, Card, Field, PageHeader, Pager, SearchBox, Select, Stat, StatGrid } from '../../ui/kit'
+import { Loader } from '../../ui/Loader'
 import { Modal, useFeedback } from '../../ui/feedback'
 import { PAGE_SIZE, usePage } from '../../ui/lists'
 import { AppShell, type NavGroup } from '../../ui/shell'
@@ -31,6 +32,7 @@ interface Dashboard {
   registration_trend: { month: string; count: number }[]
   recent_registrations: Tenant[]
   security: { failed_logins_24h: number }
+  subscription_revenue: { currency: string; total: string }[]
 }
 interface Plan { id: string; name: string; code: string; billing_period: string; price: string; currency: string; trial_days: number; max_vehicles: number; max_branches: number; max_staff: number; storage_mb: number; is_active: boolean }
 
@@ -45,11 +47,14 @@ export function PlatformLayout() {
       { to: '/platform', label: 'Dashboard', icon: <LayoutDashboard size={17} />, end: true },
       { to: '/platform/companies', label: 'Companies', icon: <Building2 size={17} /> },
       { to: '/platform/plans', label: 'Plans', icon: <Layers size={17} /> },
+      { to: '/platform/billing', label: 'Billing', icon: <ReceiptText size={17} /> },
       { to: '/platform/messages', label: 'Messages', icon: <Mail size={17} />, count: unread },
     ] },
     { title: 'System', items: [
       { to: '/platform/settings', label: 'Settings', icon: <Settings size={17} /> },
       { to: '/platform/backups', label: 'Backups', icon: <DatabaseBackup size={17} /> },
+      { to: '/platform/health', label: 'System health', icon: <Activity size={17} /> },
+      { to: '/platform/audit', label: 'Audit log', icon: <History size={17} /> },
     ] },
   ]
   return <AppShell groups={groups} brand="NTSCARRENTAL" home="/platform" accountPath="/platform/account" website="/" />
@@ -57,7 +62,7 @@ export function PlatformLayout() {
 
 export function PlatformDashboard() {
   const q = useQuery({ queryKey: ['platform-dashboard'], queryFn: () => api<Dashboard>('/platform/dashboard/') })
-  if (q.isLoading) return <Skeleton rows={6} />
+  if (q.isLoading) return <Loader variant="page" />
   if (!q.data) return <Alert tone="error">{errorText(q.error)}</Alert>
   const d = q.data
   const r = d.reservations
@@ -70,6 +75,7 @@ export function PlatformDashboard() {
         <Stat label="Vehicles" value={d.vehicles_total} icon={<Car size={18} />} />
         <Stat label="Reservations" value={r.total} hint={`${r.active} active now`} icon={<CalendarDays size={18} />} />
         <Stat label="Suspended companies" value={d.companies.suspended} />
+        <Stat label="Subscription revenue" value={d.subscription_revenue.length ? d.subscription_revenue.map((x) => money(x.total, x.currency)).join(' + ') : '—'} hint="Paid plan invoices" icon={<ReceiptText size={18} />} />
         <Stat label="Failed sign-ins (24h)" value={d.security.failed_logins_24h} icon={<ShieldAlert size={18} />} />
       </StatGrid>
       <div className="grid gap-5 lg:grid-cols-3">
@@ -93,7 +99,6 @@ export function PlatformDashboard() {
             ]} />
         </Card>
       </div>
-      <p className="text-xs text-muted">Subscription revenue is not shown: subscription billing is not built yet.</p>
     </div>
   )
 }
@@ -188,10 +193,8 @@ export function CompaniesPage() {
   const [editing, setEditing] = useState<Tenant | null>(null)
   const [status, setStatus] = useState('')
   const [term, setTerm] = useState('')
-  const q = usePage<Tenant>(['tenants'], `/platform/tenants/?status=${status}`)
-  // The API has no text search for companies, so this narrows the page on screen only.
-  const needle = term.toLowerCase()
-  const rows = q.rows?.filter((t) => `${t.name} ${t.slug} ${t.admin_email}`.toLowerCase().includes(needle))
+  const search = useDeferredValue(term.trim())
+  const q = usePage<Tenant>(['tenants'], `/platform/tenants/?${new URLSearchParams({ status, search })}`)
   const toggle = useMutation({
     mutationFn: (t: Tenant) => api(`/platform/tenants/${t.id}/${t.status === 'suspended' ? 'reactivate' : 'suspend'}/`, { method: 'POST' }),
     onSuccess: () => { toast('Company status updated.'); qc.invalidateQueries({ queryKey: ['tenants'] }) },
@@ -205,14 +208,14 @@ export function CompaniesPage() {
     <>
       <PageHeader title="Companies" actions={<button type="button" className="btn-primary" onClick={() => setAdding(true)}><Plus size={16} />Register company</button>} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <SearchBox label="Search this page" placeholder="Search this page by name or email" value={term} onChange={setTerm} />
+        <SearchBox label="Search companies" placeholder="Company name or admin email" value={term} onChange={setTerm} />
         <select aria-label="Filter by status" className="input !mt-0 !w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All statuses</option>{['trial', 'active', 'suspended'].map((s) => <option key={s} value={s}>{words(s)}</option>)}
         </select>
       </div>
       <Card flush>
         {q.isError && <div className="p-4"><Alert tone="error">{errorText(q.error)}</Alert></div>}
-        <DataTable caption="Companies" rows={rows} loading={q.isLoading} rowKey={(t) => t.id} empty={{ title: 'No companies found', icon: <Building2 size={20} /> }}
+        <DataTable caption="Companies" rows={q.rows} loading={q.isLoading} rowKey={(t) => t.id} empty={{ title: 'No companies found', icon: <Building2 size={20} /> }}
           columns={[
             { header: 'Company', cell: (t) => <span><span className="font-semibold text-strong">{t.name}</span><a className="link block text-xs font-normal" href={`/rentals/${t.slug}`} target="_blank" rel="noopener noreferrer">/rentals/{t.slug} <ExternalLink size={11} className="inline" /></a></span> },
             { header: 'Administrator', cell: (t) => t.admin_email ?? '—' },
@@ -291,19 +294,19 @@ export function PlansPage() {
   )
 }
 
-interface PlatformSettings { platform_name: string; whatsapp_number: string; contact_email: string; contact_phone: string }
+interface PlatformSettings { platform_name: string; whatsapp_number: string; contact_email: string; contact_phone: string; default_currency: string; maintenance_mode: boolean }
 
 export function PlatformSettingsPage() {
   const qc = useQueryClient()
   const { toast } = useFeedback()
   const q = useQuery({ queryKey: ['platform-settings'], queryFn: () => api<PlatformSettings>('/platform/settings/') })
-  const f = useForm<PlatformSettings>({ values: { platform_name: q.data?.platform_name ?? '', whatsapp_number: q.data?.whatsapp_number ?? '', contact_email: q.data?.contact_email ?? '', contact_phone: q.data?.contact_phone ?? '' } })
+  const f = useForm<PlatformSettings>({ values: { platform_name: q.data?.platform_name ?? '', whatsapp_number: q.data?.whatsapp_number ?? '', contact_email: q.data?.contact_email ?? '', contact_phone: q.data?.contact_phone ?? '', default_currency: q.data?.default_currency ?? '', maintenance_mode: q.data?.maintenance_mode ?? false } })
   const m = useMutation({
     mutationFn: (v: PlatformSettings) => api('/platform/settings/', { method: 'PATCH', json: v }),
-    onSuccess: () => { toast('Settings saved.'); qc.invalidateQueries({ queryKey: ['platform-settings'] }) },
+    onSuccess: () => { toast('Settings saved.'); qc.invalidateQueries({ queryKey: ['platform-settings'] }); qc.invalidateQueries({ queryKey: ['public-platform'] }) },
     onError: (x) => toast(errorText(x), 'error'),
   })
-  if (q.isLoading) return <Skeleton rows={4} />
+  if (q.isLoading) return <Loader variant="page" />
   if (q.isError) return <Alert tone="error">{errorText(q.error)}</Alert>
   return (
     <div className="max-w-xl">
@@ -314,6 +317,8 @@ export function PlatformSettingsPage() {
           <Field label="Contact email" type="email" {...f.register('contact_email')} />
           <Field label="Contact phone" {...f.register('contact_phone')} />
           <Field label="WhatsApp number" placeholder="+23277123456" hint="Digits with an optional leading +." {...f.register('whatsapp_number')} />
+          <Field label="Currency for new companies" maxLength={3} required hint="Three letters, such as SLE or USD. Each company can change its own." {...f.register('default_currency')} />
+          <label className="check"><input type="checkbox" {...f.register('maintenance_mode')} />Maintenance mode: only you can use the system until you turn this off</label>
           <button disabled={m.isPending} className="btn-primary">{m.isPending ? 'Saving…' : 'Save settings'}</button>
         </form>
       </Card>

@@ -8,7 +8,8 @@ import { useAuth } from '../../lib/auth'
 import { type ContactMessage } from '../../lib/contactMessages'
 import { dateTime } from '../../ui/format'
 import { PAGE_SIZE, usePage } from '../../ui/lists'
-import { Alert, Badge, Card, Empty, PageHeader, Pager, Skeleton, Tabs } from '../../ui/kit'
+import { Alert, Badge, Card, Empty, PageHeader, Pager, Tabs } from '../../ui/kit'
+import { Loader } from '../../ui/Loader'
 import { Modal, useFeedback } from '../../ui/feedback'
 
 export function ContactMessagesPage() {
@@ -41,7 +42,7 @@ function Messages() {
       <PageHeader title="Website messages" description="Sent through the contact form on your website." />
       <Tabs label="Filter messages" value={tab} onChange={setTab} items={[{ value: 'all', label: 'All' }, { value: 'unread', label: 'Unread' }]} />
       <Card flush>
-        {list.isLoading ? <Skeleton className="p-4" />
+        {list.isLoading ? <Loader variant="table" />
           : list.isError ? <div className="p-4"><Alert tone="error">{errorText(list.error)}</Alert></div>
           : !list.rows?.length ? (
             <Empty icon={<Inbox size={22} />} title={tab === 'unread' ? 'No unread messages' : 'No messages yet'}>

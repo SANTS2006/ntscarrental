@@ -223,7 +223,13 @@
   dialog.modal::backdrop { background: rgb(7 11 20 / 0.6); backdrop-filter: blur(4px); }
   dialog.modal[open] { animation: pop 0.2s ease-out; }
 
-  .skeleton { @apply rounded-lg bg-hover; animation: pulse 1.4s ease-in-out infinite; }
+  /* Loading: the logo breathing inside a turning ring. */
+  .logo-loader { position: relative; display: inline-grid; flex-shrink: 0; place-items: center; }
+  .logo-loader::before { content: ""; position: absolute; inset: 0; border-radius: 999px; border: 3px solid color-mix(in srgb, var(--accent) 22%, transparent); border-top-color: var(--accent); animation: turn 0.9s linear infinite; }
+  .logo-loader-mark { width: 68%; height: 68%; border-radius: 999px !important; padding: 7% !important; animation: breathe 1.4s ease-in-out infinite; }
+  /* A bar that keeps moving while the server works; it promises no percentage. */
+  .signout-bar { position: relative; width: 11rem; height: 4px; overflow: hidden; border-radius: 9px; background: rgb(255 255 255 / 0.18); }
+  .signout-bar::after { content: ""; position: absolute; inset: 0 60% 0 0; border-radius: 9px; background: var(--accent); animation: sweep 1.1s ease-in-out infinite; }
 
   /* Motion */
   .rise { animation: rise 0.45s ease-out both; }
@@ -249,7 +255,9 @@
 
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(0.97); } to { opacity: 1; transform: none; } }
-@keyframes pulse { 50% { opacity: 0.45; } }
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes breathe { 50% { transform: scale(0.88); } }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @keyframes drive { to { background-position-x: -52px; } }
 @keyframes grow-up { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }

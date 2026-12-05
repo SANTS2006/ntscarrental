@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useDeferredValue, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -87,10 +87,9 @@ export function PaymentsPage() {
   const params = new URLSearchParams()
   if (status) params.set('status', status)
   if (method) params.set('method', method)
+  const search = useDeferredValue(term.trim())
+  if (search) params.set('search', search)
   const q = usePage<Payment>(['payments'], `/payments/?${params}`)
-  // The API has no text search for payments, so this narrows the page on screen only.
-  const needle = term.toLowerCase()
-  const rows = q.rows?.filter((p) => `${p.reference} ${p.reservation_reference}`.toLowerCase().includes(needle))
   const refund = useMutation({
     mutationFn: ({ p, amount, reason }: { p: Payment; amount: string; reason: string }) => api('/refunds/', { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, json: { payment: p.id, amount, reason } }),
     onSuccess: () => toast('Refund requested. It must be approved under Refunds.'), onError: (x) => toast(errorText(x), 'error'),
@@ -107,13 +106,13 @@ export function PaymentsPage() {
       <PageHeader title="Payments" description="Money received online and at the counter."
                   actions={canRecord && <button type="button" className="btn-primary" onClick={() => setAdding(true)}><Banknote size={16} />Record payment</button>} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <SearchBox label="Search this page" placeholder="Search this page by reference" value={term} onChange={setTerm} />
+        <SearchBox label="Search payments" placeholder="Reference, booking or customer" value={term} onChange={setTerm} />
         <select aria-label="Filter by status" className="input !mt-0 !w-auto" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s} value={s}>{words(s)}</option>)}</select>
         <select aria-label="Filter by method" className="input !mt-0 !w-auto" value={method} onChange={(e) => setMethod(e.target.value)}><option value="">All methods</option>{METHODS.map((s) => <option key={s} value={s}>{words(s)}</option>)}</select>
       </div>
       <Card flush>
         {q.isError && <div className="p-4"><Alert tone="error">{errorText(q.error)}</Alert></div>}
-        <DataTable caption="Payments" rows={rows} loading={q.isLoading} rowKey={(p) => p.id} empty={{ title: 'No payments found', icon: <CreditCard size={20} /> }}
+        <DataTable caption="Payments" rows={q.rows} loading={q.isLoading} rowKey={(p) => p.id} empty={{ title: 'No payments found', icon: <CreditCard size={20} /> }}
           columns={[
             { header: 'Reference', cell: (p) => <span><span className="font-semibold text-strong">{p.reference}</span><span className="block text-xs text-muted">{date(p.created_at)}</span></span> },
             { header: 'Booking', cell: (p) => p.reservation_reference },

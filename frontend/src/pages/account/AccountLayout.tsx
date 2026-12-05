@@ -6,7 +6,8 @@ import { setTenantSlug } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { Seo, useTenantSite } from '../../lib/site'
 import { inkOn, systemPath } from '../../ui/format'
-import { Empty, Skeleton } from '../../ui/kit'
+import { Empty } from '../../ui/kit'
+import { Loader } from '../../ui/Loader'
 import { AppShell, type NavGroup } from '../../ui/shell'
 
 export function AccountLayout() {
@@ -17,7 +18,7 @@ export function AccountLayout() {
   if (!user) return <Navigate to={`/rentals/${slug}/login`} replace />
   if (user.role !== 'customer') return <Navigate to={systemPath(user)} replace />
   if (user.tenant_slug !== slug) return <Navigate to={systemPath(user)} replace />
-  if (q.isLoading) return <div className="mx-auto max-w-5xl p-8"><Skeleton rows={6} /></div>
+  if (q.isLoading) return <div className="mx-auto max-w-5xl p-8"><Loader variant="page" /></div>
   if (!q.data) return <main className="grid min-h-screen place-items-center"><Empty title="This company is not available." /></main>
   const t = q.data
   const base = `/rentals/${t.slug}/account`

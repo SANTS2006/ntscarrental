@@ -1,9 +1,12 @@
-from django.contrib.auth import authenticate, password_validation
+from django.contrib.auth import password_validation
+from django.contrib.auth.hashers import make_password
 from rest_framework import serializers
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core import storage
 
+from . import totp
+from .lookup import accounts_for
 from .models import User
 
 # Identical for every failure mode: prevents account enumeration.
@@ -14,12 +17,19 @@ class UserSerializer(serializers.ModelSerializer):
     tenant_slug = serializers.CharField(source="tenant.slug", read_only=True, default=None)
     permissions = serializers.SerializerMethodField()
     avatar_url = serializers.SerializerMethodField()
+    roles = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = ["id", "email", "full_name", "phone", "role", "tenant", "tenant_slug", "branch",
-                  "is_email_verified", "must_change_password", "permissions", "can_manage_backups", "avatar_url"]
+                  "is_email_verified", "must_change_password", "permissions", "can_manage_backups", "avatar_url", "roles"]
         read_only_fields = fields
+
+    def get_roles(self, obj):
+        from .roles import held
+
+        return [{"role": r["role"], "branch_name": r["branch"].name if r["branch"] else None, "active": r["active"]}
+                for r in held(obj)]
 
     def get_avatar_url(self, obj):
         return storage.avatar_url(obj.profile_picture)
@@ -32,20 +42,31 @@ class UserSerializer(serializers.ModelSerializer):
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True, trim_whitespace=False)
+    otp = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=20)
 
     def validate(self, attrs):
-        user = authenticate(self.context.get("request"), username=attrs["email"].lower(), password=attrs["password"])
-        if user is None or not user.is_active:
-            raise serializers.ValidationError(GENERIC_LOGIN_ERROR)
-        if user.tenant_id and not user.tenant.is_live:
-            raise serializers.ValidationError(GENERIC_LOGIN_ERROR)
-        # Credentials of one company can never open another company's login (X-Tenant-Slug = that site).
+        # On a company website only that company's account (or the platform's) can open, never another company's.
         site = getattr(self.context.get("request"), "public_tenant", None)
-        if site is not None and user.tenant_id and user.tenant_id != site.id:
+        candidates = accounts_for(attrs["email"], site)
+        if not candidates:
+            make_password(attrs["password"])  # an unknown email takes as long as a wrong password
+        matches = [u for u in candidates if u.check_password(attrs["password"]) and u.is_active
+                   and (u.tenant_id is None or u.tenant.is_live)
+                   and not (u.must_change_password and u.temp_password_expired)]
+        platform = [u for u in matches if u.tenant_id is None]
+        matches = platform or matches
+        if not matches:
             raise serializers.ValidationError(GENERIC_LOGIN_ERROR)
-        if user.must_change_password and user.temp_password_expired:
-            raise serializers.ValidationError(GENERIC_LOGIN_ERROR)
-        attrs["user"] = user
+        if len(matches) > 1:  # the same password at several companies: ask which one, after the password is right
+            attrs["companies"] = [{"slug": u.tenant.slug, "name": u.tenant.name} for u in matches]
+        else:
+            user = attrs["user"] = matches[0]
+            if totp.enabled(user):  # asked only once the password is right, so it reveals nothing to others
+                code = attrs.get("otp", "").strip()
+                if not code:
+                    attrs["otp_missing"] = True
+                elif not totp.verify(user, code):
+                    attrs["otp_wrong"] = True
         return attrs
 
     @staticmethod

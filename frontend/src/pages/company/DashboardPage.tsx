@@ -7,7 +7,8 @@ import { useAuth } from '../../lib/auth'
 import { NoteList, useVisitNote, type Note } from '../../lib/NotificationBell'
 import { BarList, Donut } from '../../ui/charts'
 import { date, money, words } from '../../ui/format'
-import { Alert, Badge, Card, Field, PageHeader, Skeleton, Stat, StatGrid, Tabs } from '../../ui/kit'
+import { Alert, Badge, Card, Field, PageHeader, Stat, StatGrid, Tabs } from '../../ui/kit'
+import { Loader } from '../../ui/Loader'
 import { useFeedback } from '../../ui/feedback'
 import { DataTable } from '../../ui/table'
 import type { Booking } from '../shared/types'
@@ -101,7 +102,7 @@ export function DashboardPage() {
   const q = useQuery({ queryKey: ['dashboard', from, to, view], queryFn: () => api<Data>(`/dashboard/?${params}`), retry: false, refetchInterval: 60_000 })
   const canBookings = !!user?.permissions.includes('reservations.view')
   const hello = `Hello, ${user?.full_name.split(' ')[0] ?? ''}`
-  if (q.isLoading) return <Skeleton rows={6} />
+  if (q.isLoading) return <Loader variant="page" />
   if (!q.data) return <Alert tone="error">{errorText(q.error)}</Alert>
   const d = q.data
 

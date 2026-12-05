@@ -1,10 +1,60 @@
+from zoneinfo import ZoneInfo
+
+from django.conf import settings
 from django.utils.text import slugify
 from rest_framework import serializers
 
 from apps.accounts.models import Role, User
+from apps.core import storage
 
-from .models import (POLICY_KEYS, RESERVED_SLUGS, PlatformSettings, SubscriptionPlan, Tenant, TenantSite,
-                     hex_color, phone_validator)
+from .models import (POLICY_KEYS, RESERVED_SLUGS, PlatformSettings, SubscriptionPlan, Tenant, TenantSettings,
+                     TenantSite, hex_color, phone_validator)
+
+
+def currency_code(value: str) -> str:
+    value = value.strip().upper()
+    if len(value) != 3 or not value.isascii() or not value.isalpha():
+        raise serializers.ValidationError("Use a 3-letter currency code such as SLE or USD.")
+    return value
+
+
+class TenantSettingsSerializer(serializers.ModelSerializer):
+    """A company's own rental rules."""
+
+    class Meta:
+        model = TenantSettings
+        fields = ["currency", "timezone", "tax_rate_percent", "reservation_hold_minutes", "min_driver_age",
+                  "late_grace_minutes", "fuel_price_per_litre", "booking_payment_percent"]
+        extra_kwargs = {
+            "tax_rate_percent": {"min_value": 0, "max_value": 100},
+            "reservation_hold_minutes": {"min_value": 5, "max_value": 10080},
+            "min_driver_age": {"min_value": 16, "max_value": 99},
+            "late_grace_minutes": {"min_value": 0, "max_value": 1440},
+            "fuel_price_per_litre": {"min_value": 0},
+            "booking_payment_percent": {"min_value": 1, "max_value": 100},
+        }
+
+    def validate_currency(self, value):
+        value = currency_code(value)
+        if self.instance and value != self.instance.currency and has_money_records(self.instance.tenant):
+            raise serializers.ValidationError(
+                "The currency cannot change after the first booking, expense or salary has been recorded.")
+        return value
+
+    def validate_timezone(self, value):
+        try:
+            ZoneInfo(value)
+        except (KeyError, ValueError, OSError):
+            raise serializers.ValidationError("Use a time zone name such as Africa/Freetown.")
+        return value
+
+
+def has_money_records(tenant) -> bool:
+    from apps.maintenance.models import Expense
+    from apps.payroll.models import PayrollItem
+    from apps.reservations.models import Reservation
+
+    return any(m.objects.filter(tenant=tenant).exists() for m in (Reservation, Expense, PayrollItem))
 
 
 class SubscriptionPlanSerializer(serializers.ModelSerializer):
@@ -22,13 +72,21 @@ class PlatformSettingsSerializer(serializers.ModelSerializer):
         fields = ["platform_name", "whatsapp_number", "contact_email", "contact_phone", "default_currency",
                   "maintenance_mode"]
 
+    def validate_default_currency(self, value):
+        return currency_code(value)
+
 
 class PublicPlatformSerializer(serializers.ModelSerializer):
     """Only what the public website may see."""
+    google_client_id = serializers.SerializerMethodField()  # public by design: the sign-in button needs it
+
+    def get_google_client_id(self, obj):
+        return settings.GOOGLE_OAUTH_CLIENT_ID
 
     class Meta:
         model = PlatformSettings
-        fields = ["platform_name", "whatsapp_number", "contact_email", "contact_phone"]
+        fields = ["platform_name", "whatsapp_number", "contact_email", "contact_phone", "maintenance_mode",
+                  "google_client_id"]
 
 
 class TenantSiteSerializer(serializers.ModelSerializer):
@@ -63,6 +121,10 @@ class TenantSiteSerializer(serializers.ModelSerializer):
 
 class PublicTenantSerializer(serializers.ModelSerializer):
     site = serializers.SerializerMethodField()
+    logo = serializers.SerializerMethodField()
+
+    def get_logo(self, obj):
+        return storage.public_url(obj.logo)
 
     class Meta:
         model = Tenant
@@ -76,10 +138,15 @@ class PublicTenantSerializer(serializers.ModelSerializer):
 
 class CompanyBrandingSerializer(serializers.ModelSerializer):
     """Fields a company administrator may change about their own company."""
+    logo = serializers.SerializerMethodField()  # changed only through the logo upload
 
     class Meta:
         model = Tenant
-        fields = ["name", "primary_color", "secondary_color", "country", "address", "contact_email", "contact_phone"]
+        fields = ["name", "primary_color", "secondary_color", "country", "address", "contact_email", "contact_phone",
+                  "logo"]
+
+    def get_logo(self, obj):
+        return storage.public_url(obj.logo)
 
     def validate_country(self, value):
         if len(value) != 2 or not value.isalpha():
@@ -98,13 +165,17 @@ class TenantSerializer(serializers.ModelSerializer):
     admin_email = serializers.SerializerMethodField()
     admin_full_name = serializers.SerializerMethodField()
     plan_name = serializers.CharField(source="plan.name", read_only=True, default=None)
+    logo = serializers.SerializerMethodField()
+
+    def get_logo(self, obj):
+        return storage.public_url(obj.logo)
 
     class Meta:
         model = Tenant
         fields = ["id", "name", "slug", "logo", "primary_color", "secondary_color", "country", "address",
                   "registration_number", "contact_email", "contact_phone", "status", "plan", "plan_name",
                   "admin_email", "admin_full_name", "created_at"]
-        read_only_fields = ["id", "slug", "logo", "status", "created_at"]  # slug fixed; status via actions
+        read_only_fields = ["id", "slug", "status", "created_at"]  # slug fixed; status via actions
 
     def _admin(self, obj):
         admins = getattr(obj, "admins", None)
@@ -145,10 +216,7 @@ class TenantRegistrationSerializer(serializers.Serializer):
         return value.upper()
 
     def validate_admin_email(self, value):
-        value = value.lower()
-        if User.objects.filter(email=value).exists():
-            raise serializers.ValidationError("A user with this email already exists.")
-        return value
+        return value.lower()
 
     def validate(self, attrs):
         slug = slugify(attrs.get("slug") or attrs["name"])

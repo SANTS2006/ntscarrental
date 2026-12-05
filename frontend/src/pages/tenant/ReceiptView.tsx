@@ -5,7 +5,8 @@ import { api, errorText } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { Seo } from '../../lib/site'
 import { dateTime, money, words } from '../../ui/format'
-import { Empty, Skeleton } from '../../ui/kit'
+import { Empty } from '../../ui/kit'
+import { Loader } from '../../ui/Loader'
 import { useFeedback } from '../../ui/feedback'
 
 interface Content {
@@ -24,7 +25,7 @@ export function ReceiptView() {
   const { toast } = useFeedback()
   const q = useQuery({ queryKey: ['receipt', id], queryFn: () => api<Receipt>(`/receipts/${id}/`), retry: false })
   const send = useMutation({ mutationFn: () => api<{ detail: string }>(`/receipts/${id}/email/`, { method: 'POST' }), onSuccess: (r) => toast(r.detail), onError: (e) => toast(errorText(e), 'error') })
-  if (q.isLoading) return <div className="mx-auto max-w-lg p-6"><Skeleton rows={6} /></div>
+  if (q.isLoading) return <div className="mx-auto max-w-lg p-6"><Loader variant="page" /></div>
   if (!q.data) return <Empty title="Receipt not found">Sign in with the account the payment belongs to.</Empty>
   const { number, content: c } = q.data
   const canEmail = !!user && user.role !== 'customer' && user.permissions.includes('payments.record')

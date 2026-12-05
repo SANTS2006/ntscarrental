@@ -1,5 +1,6 @@
 // The API returns lists 25 at a time. Screens either fetch them page by page ("Show more") or, for short
 // lists that fill drop-downs, fetch every page.
+import { LogoSpinner } from '../ui/Loader'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { api } from './api'
 
@@ -47,7 +48,7 @@ export function ShowMore({ q }: { q: { hasNextPage: boolean; isFetchingNextPage:
   return (
     <p className="p-3 text-center text-sm">
       <button type="button" onClick={() => q.fetchNextPage()} disabled={q.isFetchingNextPage} className="rounded-lg border border-edge px-4 py-2 disabled:opacity-50">
-        {q.isFetchingNextPage ? 'Loading…' : `Show more (${q.data.results.length} of ${q.data.count})`}
+        {q.isFetchingNextPage ? <><LogoSpinner className="size-5" />Loading…</> : `Show more (${q.data.results.length} of ${q.data.count})`}
       </button>
     </p>
   )

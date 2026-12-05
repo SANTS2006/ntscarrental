@@ -5,7 +5,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, PenLine } from 'lucide-react'
 import { api, downloadFile, errorText } from '../../lib/api'
 import { dateTime, money, words } from '../../ui/format'
-import { Alert, Badge, Card, Empty, Field, PageHeader, SearchBox, Select, Skeleton, Tabs, TextArea } from '../../ui/kit'
+import { Alert, Badge, Card, Empty, Field, PageHeader, SearchBox, Select, Tabs, TextArea } from '../../ui/kit'
+import { Loader } from '../../ui/Loader'
 import { Modal, useFeedback } from '../../ui/feedback'
 
 export interface BoardRow { id: string; reference: string; customer: string; phone: string; vehicle: string; mileage_km: number; start_at: string; end_at: string; rental_due: string; deposit_due: string; currency: string; agreement: { id: string; status: string } | null }
@@ -119,7 +120,7 @@ export function RentalsPage() {
         <SearchBox label="Search rentals" placeholder="Reference, customer or vehicle" value={term} onChange={setTerm} />
       </div>
       {q.isError && <Alert tone="error">{errorText(q.error)}</Alert>}
-      {q.isLoading ? <Skeleton rows={4} /> : rows.length === 0 ? <Card><Empty title={term ? 'No match' : TITLES[mode].empty} /></Card> : (
+      {q.isLoading ? <Loader variant="block" /> : rows.length === 0 ? <Card><Empty title={term ? 'No match' : TITLES[mode].empty} /></Card> : (
         <ul className="grid gap-4 lg:grid-cols-2">
           {rows.map((r) => {
             const due = Number(r.rental_due) + Number(r.deposit_due)

@@ -4,12 +4,14 @@ import { ExternalLink, Plus, Trash2 } from 'lucide-react'
 import { api, errorText } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { Seo } from '../../lib/site'
-import { Alert, Card, Field, PageHeader, Skeleton, TextArea } from '../../ui/kit'
+import { Alert, Card, Field, PageHeader, TextArea } from '../../ui/kit'
+import { Loader } from '../../ui/Loader'
 import { useFeedback } from '../../ui/feedback'
+import { LogoUpload } from '../../ui/LogoUpload'
 import { POLICIES } from '../tenant/TenantSite'
 
 interface Form {
-  branding: { name: string; primary_color: string; secondary_color: string; address: string; contact_email: string; contact_phone: string }
+  branding: { logo: string; name: string; primary_color: string; secondary_color: string; address: string; contact_email: string; contact_phone: string }
   site: {
     tagline: string; hero_title: string; hero_subtitle: string; about_text: string; whatsapp_number: string
     seo_title: string; seo_description: string; faqs: { q: string; a: string }[]; policies: Record<string, string>
@@ -30,12 +32,13 @@ export function CompanySiteSettings() {
   })
   if (!isAdmin) return <Alert tone="warning">Only company administrators can edit the website.</Alert>
   if (q.isError) return <Alert tone="error">{errorText(q.error)}</Alert>
-  if (!q.data) return <Skeleton rows={6} />
+  if (!q.data) return <Loader variant="page" />
   return (
     <>
       <Seo title="Website settings" noindex />
       <PageHeader title="Website and branding" description="What customers see on your public site."
                   actions={user?.tenant_slug && <a className="btn-secondary" href={`/rentals/${user.tenant_slug}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={15} />View website</a>} />
+      <div className="mb-5 max-w-3xl"><Card title="Logo"><LogoUpload logo={q.data.branding.logo} name={q.data.branding.name} /></Card></div>
       <form onSubmit={f.handleSubmit((v) => save.mutate(v))} className="max-w-3xl space-y-5">
         <Card title="Branding and contact">
           <div className="grid gap-4 sm:grid-cols-2">

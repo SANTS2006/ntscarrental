@@ -17,6 +17,7 @@ from apps.accounts.models import Role, User
 from apps.audit import services as audit
 from apps.core.email import send_templated
 from apps.core.permissions import PasswordChangeNotRequired
+from apps.accounts.roles import holding
 from apps.notifications.services import deliver
 
 from .models import ContactMessage, PlatformSettings, Tenant
@@ -43,7 +44,7 @@ def _announce(message: ContactMessage) -> None:
                        dedupe_key=f"contact:{message.pk}",
                        link="/company/messages" if tenant else "/platform/messages", link_label="Read the message")
     if tenant:  # in-app notifications are company records, so the platform administrator has none
-        for admin in User.objects.filter(tenant=tenant, role=Role.COMPANY_ADMIN, is_active=True):
+        for admin in User.objects.filter(holding(Role.COMPANY_ADMIN), tenant=tenant, is_active=True).distinct():
             deliver(admin, category="customers", title="New message from your website",
                     link="/company/messages", dedupe_key=f"contact:{message.pk}")
 

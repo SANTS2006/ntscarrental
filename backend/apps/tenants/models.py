@@ -19,7 +19,7 @@ class Tenant(UUIDModel, TimeStampedModel):
 
     name = models.CharField(max_length=150)
     slug = models.SlugField(max_length=60, unique=True, validators=[slug_validator])
-    logo = models.CharField(max_length=500, blank=True, help_text="R2 object key")
+    logo = models.CharField(max_length=500, blank=True, help_text="Cloudinary public id")
     primary_color = models.CharField(max_length=7, default="#1D4ED8", validators=[hex_color])
     secondary_color = models.CharField(max_length=7, default="#0F172A", validators=[hex_color])
     country = models.CharField(max_length=2, help_text="ISO 3166-1 alpha-2")

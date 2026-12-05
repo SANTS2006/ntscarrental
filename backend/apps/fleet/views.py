@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.audit import services as audit
+from apps.billing import limits
 from apps.core import storage
 from apps.core.permissions import CustomerEmailVerified, PasswordChangeNotRequired, PermissionRequired, TenantScopedMixin
 from apps.tenants.models import Tenant
@@ -92,7 +93,10 @@ class VehicleViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         raise MethodNotAllowed("DELETE", detail="Vehicles cannot be deleted; set the status to inactive.")
 
     def perform_create(self, serializer):
-        super().perform_create(serializer)
+        with transaction.atomic():
+            if self.request.user.tenant:
+                limits.require_room(self.request.user.tenant, "vehicles")
+            super().perform_create(serializer)
         audit.record("vehicle.created", request=self.request, resource=serializer.instance,
                      branch=serializer.instance.branch)
 
@@ -113,7 +117,10 @@ class VehicleViewSet(TenantScopedMixin, viewsets.ModelViewSet):
             raise ValidationError({"status": "This vehicle is part of a reservation or rental; finish that first."})
         old = vehicle.status
         vehicle.status = new
-        vehicle.save(update_fields=["status", "updated_at"])
+        with transaction.atomic():
+            if old == Vehicle.Status.INACTIVE and new != old:  # bringing a retired vehicle back counts again
+                limits.require_room(vehicle.tenant, "vehicles")
+            vehicle.save(update_fields=["status", "updated_at"])
         audit.record("vehicle.status_changed", request=request, resource=vehicle, branch=vehicle.branch,
                      before={"status": old}, after={"status": new})
         return Response(self.get_serializer(vehicle).data)

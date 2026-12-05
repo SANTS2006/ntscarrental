@@ -9,7 +9,8 @@ import { api, errorText } from '../../lib/api'
 import { Seo, type TenantSiteData } from '../../lib/site'
 import { VehiclePhoto } from '../../ui/art'
 import { inkOn, money, words } from '../../ui/format'
-import { Alert, Badge, Empty, Field, Select, Skeleton, TextArea } from '../../ui/kit'
+import { Alert, Badge, Empty, Field, Select, TextArea } from '../../ui/kit'
+import { Loader } from '../../ui/Loader'
 import { PageBand } from './TenantSite'
 
 export interface PublicService { id: string; name: string; description: string; price: string | null; price_unit: string; terms: string; image_url: string; is_available: boolean }
@@ -71,7 +72,7 @@ export function TenantServices() {
       <Seo title={`Services | ${t.name}`} description={`Chauffeur, transfer and event services from ${t.name}.`} path={`/rentals/${t.slug}/services`} />
       <PageBand eyebrow="Services" title="More than a rental" intro="Chauffeur, transfer and event services." />
       <section className="wrap py-10">
-        {q.isLoading && <Skeleton rows={3} />}
+        {q.isLoading && <Loader variant="block" />}
         {q.data?.length === 0 && <Empty title="No additional services are listed yet" />}
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {q.data?.map((s) => (
@@ -112,7 +113,7 @@ export function CataloguePage() {
   const [picked, setPicked] = useState<CatalogueVehicle | null>(null)
   const [category, setCategory] = useState('')
   const q = useQuery({ queryKey: ['catalogue', token], retry: false, queryFn: () => api<{ company: { name: string; primary_color: string; phone: string }; branch: string | null; currency: string; vehicles: CatalogueVehicle[] }>(`/public/catalogue/${token}/`) })
-  if (q.isLoading) return <Skeleton className="p-6" />
+  if (q.isLoading) return <Loader variant="page" />
   if (!q.data) return <Empty title="This catalogue is no longer available" />
   const { company, branch, currency, vehicles } = q.data
   const categories = [...new Set(vehicles.map((v) => v.category))]

@@ -3,7 +3,10 @@ from django.contrib import admin
 from django.urls import include, path, re_path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from apps.billing import urls as billing
+from apps.monitoring import urls as monitoring
 from apps.core import checks, health, web  # noqa: F401  (importing checks registers the deploy checks)
+from apps.feedback.urls import public_urlpatterns as feedback_public_urlpatterns
 from apps.tenants.urls import company_urlpatterns, inbox_urlpatterns, platform_urlpatterns, public_urlpatterns
 from apps.tenants.views import sitemap_xml
 from apps.fleet.urls import public_urlpatterns as fleet_public_urlpatterns
@@ -22,13 +25,16 @@ api_v1 = [
     path("", include("apps.maintenance.urls")),
     path("", include("apps.reports.urls")),
     path("", include("apps.offerings.urls")),
+    path("", include("apps.audit.urls")),
+    path("", include("apps.feedback.urls")),
     path("", include(inbox_urlpatterns)),
     path("payroll/", include("apps.payroll.urls")),
     path("backups/", include("apps.backups.urls")),
     path("notifications/", include("apps.notifications.urls")),
-    path("platform/", include((platform_urlpatterns, "platform"))),
-    path("company/", include((company_urlpatterns, "company"))),
-    path("public/", include((public_urlpatterns + fleet_public_urlpatterns + reservation_public_urlpatterns + offering_public_urlpatterns, "public"))),
+    path("platform/", include((platform_urlpatterns + billing.platform_urlpatterns + monitoring.platform_urlpatterns,
+                               "platform"))),
+    path("company/", include((company_urlpatterns + billing.company_urlpatterns, "company"))),
+    path("public/", include((public_urlpatterns + fleet_public_urlpatterns + reservation_public_urlpatterns + offering_public_urlpatterns + feedback_public_urlpatterns, "public"))),
 ]
 
 urlpatterns = [

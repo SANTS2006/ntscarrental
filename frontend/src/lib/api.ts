@@ -53,7 +53,7 @@ async function send(path: string, init: RequestInit & { json?: unknown }): Promi
   const headers = new Headers(init.headers)
   if (!(init.body instanceof FormData)) headers.set('Content-Type', 'application/json') // multipart sets its own
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
-  if (tenantSlug) headers.set('X-Tenant-Slug', tenantSlug)
+  if (tenantSlug && !headers.has('X-Tenant-Slug')) headers.set('X-Tenant-Slug', tenantSlug)
   const body = init.json !== undefined ? JSON.stringify(init.json) : init.body
   return fetch(`/api/v1${path}`, { ...init, headers, body })
 }

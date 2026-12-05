@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, Plus, Trash2, Wallet } from 'lucide-react'
 import { api, downloadFile, errorText } from '../../lib/api'
 import { date, money, words } from '../../ui/format'
-import { Alert, Badge, Card, Empty, Field, PageHeader, Select, Skeleton, Tabs } from '../../ui/kit'
+import { Alert, Badge, Card, Empty, Field, PageHeader, Select, Tabs } from '../../ui/kit'
+import { Loader } from '../../ui/Loader'
 import { Modal, useFeedback } from '../../ui/feedback'
 import { DataTable } from '../../ui/table'
 
@@ -94,7 +95,7 @@ function RunDetail({ id }: { id: string }) {
   const adjust = useMutation({ mutationFn: ({ item, ...body }: { item: string; kind: string; name: string; amount: string }) => api(`/payroll/items/${item}/adjust/`, { method: 'POST', json: body }), onSuccess: () => refresh('Adjustment added.'), onError })
   const pay = useMutation({ mutationFn: ({ item, ...body }: { item: string; method: string; reference: string }) => api(`/payroll/items/${item}/pay/`, { method: 'POST', json: body }), onSuccess: () => refresh('Salary payment recorded.'), onError })
   const d = detail.data
-  if (!d) return detail.isError ? <Alert tone="error">{errorText(detail.error)}</Alert> : <Skeleton rows={4} />
+  if (!d) return detail.isError ? <Alert tone="error">{errorText(detail.error)}</Alert> : <Loader variant="block" />
 
   const askAdjust = async (i: Item) => {
     const v = await ask({ title: `Adjust ${i.employee_name}`, confirmLabel: 'Add adjustment', fields: [
@@ -181,7 +182,7 @@ interface Mine { structure: { basis: string; base_amount: string; commission_per
 export function MySalaryPage() {
   const { toast } = useFeedback()
   const q = useQuery({ queryKey: ['my-salary'], queryFn: () => api<Mine>('/payroll/me/') })
-  if (q.isLoading) return <Skeleton rows={5} />
+  if (q.isLoading) return <Loader variant="page" />
   if (!q.data) return <Alert tone="error">{errorText(q.error)}</Alert>
   const s = q.data.structure
   return (

@@ -7,6 +7,8 @@ export interface PlatformPublic {
   whatsapp_number: string
   contact_email: string
   contact_phone: string
+  maintenance_mode: boolean
+  google_client_id: string
 }
 export interface Plan {
   name: string

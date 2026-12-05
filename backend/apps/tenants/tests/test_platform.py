@@ -66,7 +66,7 @@ def test_new_admin_must_change_password_before_using_api(platform_client, outbox
 
 
 @pytest.mark.parametrize("override", [
-    {"admin_email": "root@platform.test"}, {"slug": "admin"}, {"primary_color": "red"}, {"country": "SLE"},
+    {"slug": "admin"}, {"primary_color": "red"}, {"country": "SLE"},
     {"admin_email": "not-an-email"},
 ])
 def test_registration_validation(platform_client, override):
@@ -81,7 +81,7 @@ def test_duplicate_slug_rejected(platform_client, outbox):
 
 
 def test_failed_validation_creates_nothing(platform_client, outbox):
-    platform_client.post("/api/v1/platform/tenants/", {**NEW, "admin_email": "root@platform.test"}, format="json")
+    platform_client.post("/api/v1/platform/tenants/", {**NEW, "admin_email": "not-an-email"}, format="json")
     assert not Tenant.objects.exists() and outbox.messages == []
 
 
@@ -154,7 +154,7 @@ def test_whatsapp_setting_is_validated_and_public(platform_client):
                                  format="json").status_code == 200
     pub = APIClient().get("/api/v1/public/platform/")
     assert pub.status_code == 200 and pub.data["whatsapp_number"] == "+23277123456"
-    assert "maintenance_mode" not in pub.data  # internal fields are not public
+    assert "default_currency" not in pub.data  # internal fields are not public
     assert AuditLog.objects.filter(action="platform.settings_changed").exists()
 
 
@@ -181,3 +181,13 @@ def test_dashboard_counts(platform_client, outbox):
 def test_platform_settings_singleton(db):
     assert str(PlatformSettings.load().pk) == str(PlatformSettings.load().pk)
     assert PlatformSettings.objects.count() == 1
+
+
+def test_companies_can_be_searched_by_name_or_admin_email_only(platform_client, outbox):
+    platform_client.post("/api/v1/platform/tenants/", NEW, format="json")
+    tenant = Tenant.objects.get()
+    admin = User.objects.get(tenant=tenant, role=Role.COMPANY_ADMIN)
+    User.objects.create_user("someone@customer.test", PW, full_name="C", role=Role.CUSTOMER, tenant=tenant)
+    count = lambda term: platform_client.get("/api/v1/platform/tenants/", {"search": term}).data["count"]
+    assert count(tenant.name[:4]) == 1 and count(admin.email) == 1
+    assert count("someone@customer.test") == 0 and count("zzz") == 0

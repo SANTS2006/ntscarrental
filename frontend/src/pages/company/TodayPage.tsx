@@ -5,7 +5,8 @@ import { ClipboardCheck, KeyRound, LogIn, Plus } from 'lucide-react'
 import { api, errorText } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { date, dateTime } from '../../ui/format'
-import { Alert, Badge, Card, Empty, PageHeader, Skeleton, Stat } from '../../ui/kit'
+import { Alert, Badge, Card, Empty, PageHeader, Stat } from '../../ui/kit'
+import { Loader } from '../../ui/Loader'
 import type { Board, BoardRow } from './RentalsPage'
 
 function List({ title, rows, when }: { title: string; rows: BoardRow[]; when: 'start_at' | 'end_at' }) {
@@ -32,7 +33,7 @@ function List({ title, rows, when }: { title: string; rows: BoardRow[]; when: 's
 export function TodayPage() {
   const { user } = useAuth()
   const q = useQuery({ queryKey: ['rental-board'], queryFn: () => api<Board>('/rentals/board/'), refetchInterval: 60_000 })
-  if (q.isLoading) return <Skeleton rows={6} />
+  if (q.isLoading) return <Loader variant="page" />
   if (!q.data) return <Alert tone="error">{errorText(q.error)}</Alert>
   const { collections, active, inspections } = q.data
   return (

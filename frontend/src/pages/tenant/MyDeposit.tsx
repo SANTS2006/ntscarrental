@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorText } from '../../lib/api'
 import { money, words } from '../../ui/format'
-import { Skeleton } from '../../ui/kit'
+import { Loader } from '../../ui/Loader'
 import { useFeedback } from '../../ui/feedback'
 
 interface Entry { id: string; entry_type: string; amount: string; reason: string; reversed: boolean; disputes: { status: string; resolution: string }[] }
@@ -22,7 +22,7 @@ export function MyDeposit({ reservationId }: { reservationId: string }) {
     if (v) dispute.mutate({ id, message: v.message })
   }
   const d = q.data
-  if (q.isLoading) return <Skeleton rows={2} />
+  if (q.isLoading) return <Loader variant="block" />
   if (!d) return <p className="text-sm text-muted">No deposit statement is available.</p>
   return (
     <div className="text-sm">

@@ -93,15 +93,27 @@ class ReservationSerializer(serializers.ModelSerializer):
     return_branch_name = serializers.CharField(source="return_branch.name", read_only=True)
     customer_name = serializers.CharField(source="customer.full_name", read_only=True)
     balance_due = serializers.SerializerMethodField()
+    deposit_due = serializers.SerializerMethodField()
     history = HistorySerializer(many=True, read_only=True)
 
     class Meta:
         model = Reservation
         fields = ["id", "reference", "status", "source", "customer", "customer_name", "vehicle", "vehicle_name",
                   "pickup_branch", "pickup_branch_name", "return_branch", "return_branch_name", "start_at", "end_at",
-                  "currency", "total_amount", "deposit_amount", "amount_paid", "extra_charges", "balance_due", "pricing_snapshot",
+                  "currency", "total_amount", "deposit_amount", "amount_paid", "extra_charges", "balance_due",
+                  "deposit_due", "pricing_snapshot",
                   "hold_expires_at", "notes", "cancelled_at", "cancel_reason", "created_at", "history"]
         read_only_fields = fields
 
     def get_balance_due(self, obj):
-        return str(max(obj.total_amount + obj.extra_charges - obj.amount_paid, 0))
+        """Everything still owed: rental, charges and any unpaid deposit. Nothing on a closed-off booking."""
+        from apps.payments import services as payments  # payments imports this app
+        if obj.status not in payments.PAYABLE_STATES | {Reservation.Status.PENDING}:
+            return "0.00"
+        return f"{payments.total_due(obj):.2f}"
+
+    def get_deposit_due(self, obj):
+        from apps.payments import services as payments
+        if obj.status not in payments.PAYABLE_STATES | {Reservation.Status.PENDING}:
+            return "0.00"
+        return f"{payments.deposit_due(obj):.2f}"

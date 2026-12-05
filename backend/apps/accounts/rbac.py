@@ -24,14 +24,17 @@ PERMISSIONS = {
     "services.manage": "Manage services and QR catalogues",
     "refunds.manage": "Approve and process refunds",
     "deposits.manage": "Deduct from and release security deposits, resolve disputes",
+    "support.manage": "Answer customers' support tickets",
+    "reviews.manage": "Reply to and hide customer reviews",
 }
 
 ROLE_DEFAULTS: dict[str, set[str]] = {
     Role.BRANCH_MANAGER: {"staff.manage", "vehicles.view", "vehicles.manage", "reservations.view",
                           "reservations.manage", "customers.manage", "handover.process", "payments.view",
-                          "expenses.manage", "reports.view", "maintenance.manage", "refunds.manage", "deposits.manage", "services.manage"},
+                          "expenses.manage", "reports.view", "maintenance.manage", "refunds.manage", "deposits.manage", "services.manage",
+                          "support.manage", "reviews.manage"},
     Role.RENTAL_AGENT: {"vehicles.view", "reservations.view", "reservations.manage", "customers.manage",
-                        "handover.process"},
+                        "handover.process", "support.manage"},
     Role.CASHIER: {"vehicles.view", "reservations.view", "reservations.manage", "customers.manage",
                    "payments.record"},
     Role.FLEET_OFFICER: {"vehicles.view", "vehicles.manage", "maintenance.manage"},

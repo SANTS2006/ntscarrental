@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Role
 from apps.accounts.rbac import has_perm
+from apps.accounts.roles import as_each
 from apps.audit import services as audit
 from apps.core.email import send_templated
 from apps.fleet.services import tenant_zone
@@ -55,8 +56,7 @@ def create(*, request, user, report, frequency, fmt, branch) -> ReportSchedule:
     return schedule
 
 
-def _refusal(schedule) -> str:
-    owner = schedule.owner
+def _refusal(schedule, owner) -> str:
     if not owner.is_active or owner.tenant_id != schedule.tenant_id or owner.role == Role.CUSTOMER:
         return "The account is no longer active."
     if not has_perm(owner, "reports.view"):
@@ -68,8 +68,8 @@ def _refusal(schedule) -> str:
     return ""
 
 
-def _send(schedule, start: date, end: date) -> None:
-    tenant, owner = schedule.tenant, schedule.owner
+def _send(schedule, owner, start: date, end: date) -> None:
+    tenant = schedule.tenant
     title, _section, build, _grouped = library.REPORTS[schedule.report]
     group = "day" if schedule.frequency != ReportSchedule.Frequency.MONTHLY else "week"
     report = build(library.Scope(tenant=tenant, start=start, end=end, group=group,
@@ -112,12 +112,17 @@ def send_due(now: datetime | None = None) -> int:
         row = ReportSchedule.objects.filter(pk=schedule.pk)
         if not row.filter(last_period_end=previous).update(last_period_end=end):
             continue
-        refusal = _refusal(schedule)
+        # A report is still owed to someone who has switched to another of their roles.
+        owner, refusal = schedule.owner, _refusal(schedule, schedule.owner)
+        for view in as_each(schedule.owner):
+            if not _refusal(schedule, view):
+                owner, refusal = view, ""
+                break
         if refusal:
             row.update(last_error=refusal)
             continue
         try:
-            _send(schedule, start, end)
+            _send(schedule, owner, start, end)
         except Exception:
             logger.exception("Scheduled report %s could not be sent", schedule.pk)
             row.update(last_period_end=previous, last_error="Sending failed. It will be tried again.")

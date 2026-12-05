@@ -135,7 +135,8 @@ def test_branch_manager_creates_only_in_own_branch_and_lower_roles(w, outbox):
 
 @pytest.mark.parametrize("over,field", [
     ({"role": "customer"}, "role"), ({"role": "platform_admin"}, "role"), ({"branch": None}, "branch"),
-    ({"email": "admin@a.test"}, "email"), ({"email": "staff@b.test"}, "email"), ({"employment_id": ""}, None),
+    ({"email": "admin@a.test"}, "email"), ({"employment_id": ""}, None),
+    ({"email": "staff@b.test"}, None),  # another company's address: allowed, it is a separate account
 ])
 def test_creation_validation(w, outbox, over, field):
     r = client(w["admin"]).post(URL, body(w, **over), format="json")

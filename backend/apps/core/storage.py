@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
 MAX_PIXELS = 40_000_000
 AVATAR_SIZE = 512
+LOGO_SIZE = 512
 
 
 class UploadError(ValueError):
@@ -63,9 +64,23 @@ def _destroy(public_id: str, private: bool) -> None:
                                 invalidate=True)
 
 
+def _check_room(tenant, size: int) -> None:
+    from apps.billing import limits  # storage is used by apps that billing itself depends on
+
+    if limits.storage_exceeded(tenant, size):
+        raise UploadError("Your plan's file storage is full. Delete files or upgrade your plan.")
+
+
+def _count(tenant, public_id: str, size: int) -> None:
+    from apps.billing.models import StoredFile
+
+    StoredFile.objects.update_or_create(public_id=public_id, defaults={"tenant": tenant, "size": size})
+
+
 def upload_image(file, *, tenant, area: str, private: bool = False) -> tuple[str, str]:
     """Validate and upload. Returns (public_id, url). `url` is empty for private assets (use signed_url)."""
     data = validate_image(file)
+    _check_room(tenant, len(data))
     try:
         result = _upload(data, f"rental/{tenant.pk}/{area}", private)
     except UploadError:
@@ -73,10 +88,14 @@ def upload_image(file, *, tenant, area: str, private: bool = False) -> tuple[str
     except Exception:
         logger.exception("Cloudinary upload failed")
         raise UploadError("The image could not be stored. Please try again.")
+    _count(tenant, result["public_id"], len(data))
     return result["public_id"], ("" if private else result["secure_url"])
 
 
 def delete_asset(public_id: str, *, private: bool = False) -> None:
+    from apps.billing.models import StoredFile
+
+    StoredFile.objects.filter(public_id=public_id).delete()
     try:
         _destroy(public_id, private)
     except Exception:  # an orphaned asset is harmless; never fail the user's request over it
@@ -86,6 +105,7 @@ def delete_asset(public_id: str, *, private: bool = False) -> None:
 def upload_private_image(file, *, tenant, area: str) -> tuple[str, str]:
     """Private (authenticated) upload for sensitive documents. Returns (public_id, format)."""
     data = validate_image(file)
+    _check_room(tenant, len(data))
     try:
         result = _upload(data, f"rental/{tenant.pk}/{area}", True)
     except UploadError:
@@ -93,6 +113,7 @@ def upload_private_image(file, *, tenant, area: str) -> tuple[str, str]:
     except Exception:
         logger.exception("Cloudinary private upload failed")
         raise UploadError("The document could not be stored. Please try again.")
+    _count(tenant, result["public_id"], len(data))
     return result["public_id"], result.get("format", "jpg")
 
 
@@ -135,10 +156,42 @@ def upload_avatar(file, *, user) -> str:
         raise UploadError("The image could not be stored. Please try again.")
 
 
-def avatar_url(public_id: str) -> str:
+def logo_png(data: bytes) -> bytes:
+    """Shrink to fit a square, keep transparency and proportions, and re-encode (which drops hidden metadata)."""
+    try:
+        with Image.open(io.BytesIO(data)) as img:
+            logo = ImageOps.exif_transpose(img).convert("RGBA")
+            logo.thumbnail((LOGO_SIZE, LOGO_SIZE))
+            out = io.BytesIO()
+            logo.save(out, "PNG", optimize=True)
+    except (OSError, SyntaxError, ValueError):
+        raise UploadError("The file is not a valid image.")
+    return out.getvalue()
+
+
+def upload_logo(file, *, tenant) -> str:
+    """A company's public logo. Returns the public_id."""
+    data = logo_png(validate_image(file))
+    _check_room(tenant, len(data))
+    try:
+        public_id = _upload(data, f"rental/{tenant.pk}/logo", False)["public_id"]
+    except UploadError:
+        raise
+    except Exception:
+        logger.exception("Cloudinary upload failed")
+        raise UploadError("The image could not be stored. Please try again.")
+    _count(tenant, public_id, len(data))
+    return public_id
+
+
+def public_url(public_id: str) -> str:
+    """Address of a public image, or "" when there is none or storage is not configured."""
     if not (public_id and settings.CLOUDINARY_CLOUD_NAME):
         return ""
     return cloudinary.utils.cloudinary_url(public_id, cloud_name=settings.CLOUDINARY_CLOUD_NAME, secure=True)[0]
+
+
+avatar_url = public_url
 
 
 def belongs_to_tenant(public_id: str, tenant) -> bool:

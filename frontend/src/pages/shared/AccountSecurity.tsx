@@ -4,12 +4,13 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { api, errorText, setAccessToken } from '../../lib/api'
-import { useAuth } from '../../lib/auth'
+import { api, errorText } from '../../lib/api'
+import { leaveFor, useAuth, websiteOf } from '../../lib/auth'
 import { dateTime, ROLE_LABELS } from '../../ui/format'
 import { Card, Field } from '../../ui/kit'
 import { useFeedback } from '../../ui/feedback'
 import { EditableAvatar } from '../../ui/Avatar'
+import { TwoFactor } from './TwoFactor'
 
 interface Me { full_name: string; phone: string; email: string; address?: string; country?: string }
 
@@ -64,12 +65,6 @@ function Password() {
   )
 }
 
-/** After the server ends every session, drop the local one too and start again from the home page. */
-function leave(path: string) {
-  setAccessToken(null)
-  window.location.assign(path)
-}
-
 function Email() {
   const { toast, ask } = useFeedback()
   const { user } = useAuth()
@@ -86,7 +81,7 @@ function Email() {
     mutationFn: () => api('/auth/change-email/confirm/', { method: 'POST', json: { code: code.toUpperCase() } }),
     onSuccess: async () => {
       await ask({ title: 'Email updated', body: 'Please sign in again with your new address.', confirmLabel: 'Continue' })
-      leave(user?.tenant_slug && user.role === 'customer' ? `/rentals/${user.tenant_slug}/login` : '/login')
+      await leaveFor(user?.tenant_slug ? `/rentals/${user.tenant_slug}/login` : '/login')
     },
     onError: (e) => toast(errorText(e), 'error'),
   })
@@ -110,17 +105,19 @@ function Email() {
 
 function Sessions({ canDeactivate }: { canDeactivate: boolean }) {
   const { toast, ask } = useFeedback()
-  const { user } = useAuth()
+  const { user, whileSigningOut } = useAuth()
   const q = useQuery({ queryKey: ['sessions'], queryFn: () => api<{ created_at: string; expires_at: string }[]>('/auth/sessions/') })
-  const home = user?.tenant_slug && user.role === 'customer' ? `/rentals/${user.tenant_slug}` : '/'
+  const home = websiteOf(user)
   const everywhere = async () => {
     if (!(await ask({ title: 'Sign out everywhere?', body: 'Every device, including this one, will be signed out.', confirmLabel: 'Sign out everywhere' }))) return
-    try { await api('/auth/logout-all/', { method: 'POST' }); leave(home) } catch (e) { toast(errorText(e), 'error') }
+    try {
+      await whileSigningOut(async () => { await api('/auth/logout-all/', { method: 'POST' }); await leaveFor(home) })
+    } catch (e) { toast(errorText(e), 'error') }
   }
   const deactivate = async () => {
     const v = await ask({ title: 'Deactivate your account?', body: 'You will no longer be able to sign in. Booking and payment records are kept.', danger: true, confirmLabel: 'Deactivate', fields: [{ name: 'password', label: 'Your password', type: 'password', required: true }] })
     if (!v) return
-    try { await api('/auth/deactivate/', { method: 'POST', json: { password: v.password } }); leave(home) } catch (e) { toast(errorText(e), 'error') }
+    try { await api('/auth/deactivate/', { method: 'POST', json: { password: v.password } }); await leaveFor(home) } catch (e) { toast(errorText(e), 'error') }
   }
   return (
     <Card title="Signed-in sessions" actions={<button type="button" className="btn-secondary btn-sm" onClick={everywhere}>Sign out everywhere</button>}>
@@ -140,6 +137,7 @@ export function AccountSecurity() {
       <Profile />
       <Password />
       <Email />
+      {user && user.role !== 'customer' && <TwoFactor />}
       <Sessions canDeactivate={user?.role === 'customer'} />
     </div>
   )

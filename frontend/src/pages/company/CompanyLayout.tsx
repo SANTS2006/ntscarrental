@@ -1,5 +1,5 @@
-import { Navigate } from 'react-router-dom'
-import { BarChart3, Building2, CalendarDays, Car, ClipboardCheck, CreditCard, Globe, Inbox, KeyRound, LayoutDashboard, QrCode, RotateCcw, ShieldAlert, Tag, UserCog, Users, Wallet, Wrench, BadgeDollarSign, Bell, Mail } from 'lucide-react'
+import { Navigate, useLocation } from 'react-router-dom'
+import { BarChart3, Building2, CalendarDays, Car, ClipboardCheck, CreditCard, Globe, Inbox, KeyRound, LayoutDashboard, QrCode, RotateCcw, Settings, ShieldAlert, Tag, UserCog, Users, Wallet, Wrench, BadgeDollarSign, Bell, Mail, History, ReceiptText, LifeBuoy, Star } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
@@ -8,6 +8,7 @@ import { AppShell, type NavGroup } from '../../ui/shell'
 
 export function CompanyLayout() {
   const { user } = useAuth()
+  const { pathname } = useLocation()
   const site = useQuery({ queryKey: ['public-tenant', user?.tenant_slug], enabled: !!user?.tenant_slug, retry: false, queryFn: () => api<{ name: string }>(`/public/tenants/${user?.tenant_slug}/`) })
   const unread = useUnreadMessages(user?.role === 'company_admin' && !user.must_change_password)
   if (!user) return <Navigate to="/login" replace />
@@ -30,6 +31,8 @@ export function CompanyLayout() {
       { to: '/company/deposits', label: 'Deposits and damage', icon: icon(ShieldAlert), show: can('handover.process') },
       { to: '/company/requests', label: 'Requests', icon: icon(Inbox), show: can('reservations.view') },
       { to: '/company/customers', label: 'Customers', icon: icon(Users), show: can('customers.manage') },
+      { to: '/company/support', label: 'Support tickets', icon: icon(LifeBuoy), show: can('support.manage') },
+      { to: '/company/reviews', label: 'Reviews', icon: icon(Star), show: can('reviews.manage') },
     ] },
     { title: 'Fleet', items: [
       { to: '/company/vehicles', label: 'Vehicles', icon: icon(Car), show: can('vehicles.view') },
@@ -46,12 +49,18 @@ export function CompanyLayout() {
       { to: '/company/branches', label: 'Branches', icon: icon(Building2), show: manager },
       { to: '/company/staff', label: 'Staff and roles', icon: icon(UserCog), show: can('staff.manage') },
       { to: '/company/services', label: 'Services and QR', icon: icon(QrCode), show: can('reservations.view') },
+      { to: '/company/settings', label: 'Rental settings', icon: icon(Settings), show: user.role === 'company_admin' },
       { to: '/company/site', label: 'Website settings', icon: icon(Globe), show: user.role === 'company_admin' },
       { to: '/company/messages', label: 'Messages', icon: icon(Mail), show: user.role === 'company_admin', count: unread },
+      { to: '/company/billing', label: 'Plan and billing', icon: icon(ReceiptText), show: user.role === 'company_admin' },
+      { to: '/company/audit', label: 'Audit log', icon: icon(History), show: user.role === 'company_admin' },
       { to: '/company/notifications', label: 'Notifications', icon: icon(Bell) },
     ] },
   ]
-  return <AppShell groups={groups} brand={site.data?.name ?? 'Company console'} home="/company" accountPath="/company/account" website={`/rentals/${user.tenant_slug}`} />
+  // A screen the role in use is not offered is not opened by typing its address either.
+  const here = groups.flatMap((g) => g.items).find((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))
+  if (here?.show === false) return <Navigate to="/company" replace />
+  return <AppShell key={user.role} groups={groups} brand={site.data?.name ?? 'Company console'} home="/company" accountPath="/company/account" website={`/rentals/${user.tenant_slug}`} />
 }
 
 /** Landing page for /company: send each role to the first section it can use. */

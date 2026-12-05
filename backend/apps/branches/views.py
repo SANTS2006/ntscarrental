@@ -8,7 +8,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.accounts.models import Role, User
+from apps.accounts.roles import holding
 from apps.audit import services as audit
+from apps.billing import limits
 from apps.core.permissions import CustomerEmailVerified, HasRole, PasswordChangeNotRequired, TenantScopedMixin
 
 from .models import Branch
@@ -38,11 +40,14 @@ class BranchViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         """Make an existing branch manager the manager of this branch (moving them here if needed)."""
         self._require_admin()
         branch = self.get_object()
-        candidates = User.objects.filter(tenant=request.user.tenant, role=Role.BRANCH_MANAGER, is_active=True)
+        candidates = User.objects.filter(holding(Role.BRANCH_MANAGER), tenant=request.user.tenant,
+                                         is_active=True).distinct()
         manager = get_object_or_404(candidates, pk=request.data.get("user"))
         with transaction.atomic():
             Branch.objects.filter(tenant=request.user.tenant, manager=manager).exclude(pk=branch.pk).update(manager=None)
-            if manager.branch_id != branch.pk:
+            if manager.role != Role.BRANCH_MANAGER:  # held but not in use: move that role, not the one in use
+                manager.other_roles.filter(role=Role.BRANCH_MANAGER).update(branch=branch)
+            elif manager.branch_id != branch.pk:
                 manager.branch = branch
                 manager.save(update_fields=["branch", "updated_at"])
             branch.manager = manager
@@ -53,13 +58,19 @@ class BranchViewSet(TenantScopedMixin, viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         self._require_admin()
-        super().perform_create(serializer)
+        with transaction.atomic():
+            if self.request.user.tenant and serializer.validated_data.get("is_active", True):
+                limits.require_room(self.request.user.tenant, "branches")
+            super().perform_create(serializer)
         audit.record("branch.created", request=self.request, resource=serializer.instance,
                      branch=serializer.instance)
 
     def perform_update(self, serializer):
         self._require_admin()
         before = dict(BranchSerializer(serializer.instance, context=self.get_serializer_context()).data)
-        serializer.save()
+        with transaction.atomic():
+            if serializer.validated_data.get("is_active") and not serializer.instance.is_active:
+                limits.require_room(serializer.instance.tenant, "branches")
+            serializer.save()
         audit.record("branch.updated", request=self.request, resource=serializer.instance,
                      branch=serializer.instance, before=before, after=dict(serializer.data))

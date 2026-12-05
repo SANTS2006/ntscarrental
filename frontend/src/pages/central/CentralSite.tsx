@@ -10,8 +10,10 @@ import { ThemeToggle } from '../../ui/ThemeToggle'
 import { SystemButton } from '../../ui/SystemButton'
 import { useAuth } from '../../lib/auth'
 import { money } from '../../ui/format'
+import site from '../../content/site.json'
 import { LEGAL_TEXT } from './legalText'
-import { Alert, Empty, Skeleton } from '../../ui/kit'
+import { Alert, Empty } from '../../ui/kit'
+import { Loader } from '../../ui/Loader'
 
 const nav = [
   ['/features', 'Features'], ['/how-it-works', 'How it works'], ['/pricing', 'Pricing'], ['/faq', 'FAQ'], ['/contact', 'Contact'],
@@ -104,16 +106,9 @@ function Heading({ eyebrow, title }: { eyebrow: string; title: string }) {
   )
 }
 
-const FEATURES = [
-  { icon: Car, title: 'Fleet management', text: 'Vehicles, categories, branches, photos and live availability in one place.' },
-  { icon: CalendarCheck, title: 'Online bookings', text: 'Customers search real availability and reserve on your own branded website.' },
-  { icon: CreditCard, title: 'Payments and deposits', text: 'Mobile money and cash with receipts, a separate deposit ledger and refunds.' },
-  { icon: FileSignature, title: 'Agreements and inspections', text: 'E-signed agreements, handover and return checks with an audit trail.' },
-  { icon: Building2, title: 'Multi-branch operations', text: 'Branch managers see only their branch; owners see everything.' },
-  { icon: Users, title: 'Staff and payroll', text: 'Roles and permissions, salary structures and payslips.' },
-  { icon: Wrench, title: 'Maintenance', text: 'Scheduled work blocks the vehicle, with costs and document reminders.' },
-  { icon: ShieldCheck, title: 'Isolation by design', text: 'Every company’s records are separated and checked on the server.' },
-]
+// The words are in src/content so that the server can write them into the page too. Icons follow their order.
+const FEATURE_ICONS = [Car, CalendarCheck, CreditCard, FileSignature, Building2, Users, Wrench, ShieldCheck]
+const FEATURES = site.features.map((f, i) => ({ ...f, icon: FEATURE_ICONS[i] }))
 
 const FeatureGrid = () => (
   <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -127,12 +122,7 @@ const FeatureGrid = () => (
   </ul>
 )
 
-const STEPS = [
-  ['Register', 'We create your company and email your administrator a secure first sign-in.'],
-  ['Set up', 'Add branches, vehicles, staff and your pricing rules.'],
-  ['Go live', 'Your branded website opens for customers to search and book.'],
-  ['Operate', 'Your team handles pickups, returns and payments from role-based dashboards.'],
-]
+const STEPS = site.steps as [string, string][]
 
 const Steps = () => (
   <ol className="grid gap-x-6 gap-y-8 md:grid-cols-4">
@@ -221,7 +211,7 @@ export function PricingPage() {
       <Seo title="Pricing | NTSCARRENTAL" description="Subscription plans for car rental companies." path="/pricing" />
       <Band eyebrow="Pricing" title="Plans that grow with your fleet" />
       <Section>
-        {isLoading && <Skeleton rows={3} />}
+        {isLoading && <Loader variant="block" />}
         {data?.length === 0 && <Empty title="Plans will be published soon" action={<Link to="/contact" className="btn-primary">Contact us for a quote</Link>} />}
         <div className="stagger grid gap-5 md:grid-cols-3">
           {data?.map((pl) => (
@@ -242,12 +232,7 @@ export function PricingPage() {
   )
 }
 
-const FAQ = [
-  ['Does each company get its own website?', 'Yes. Every registered company receives a branded public website and its own management system.'],
-  ['Can one company see another company’s data?', 'No. Data is isolated per company and enforced on the server.'],
-  ['How do customers pay?', 'Through the payment methods your company enables, such as mobile money, or in cash at your office.'],
-  ['How do I sign my company up?', 'Contact us. We create the company and email its administrator a first sign-in with a temporary password.'],
-]
+const FAQ = site.faq as [string, string][]
 export function Faqs({ items }: { items: { q: string; a: string }[] }) {
   return (
     <div className="max-w-3xl space-y-3">

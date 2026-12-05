@@ -4,7 +4,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
@@ -13,8 +13,10 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from apps.audit import services as audit
 from apps.core import storage
 from apps.core.email import send_templated
+from apps.core.throttling import SensitiveWriteThrottle
 
-from . import cookie_session, services
+from . import cookie_session, roles, services
+from .lookup import account_for, accounts_for, email_taken
 from .models import EmailCode, Role, User
 from .serializers import (ChangePasswordSerializer, CodeSerializer, EmailSerializer, LoginSerializer,
                           PasswordResetConfirmSerializer, ProfileSerializer, RegisterSerializer, UserSerializer)
@@ -56,7 +58,20 @@ class LoginView(PublicView):
                 services.register_failed_login(email)
             audit.record("auth.login_failed", request=request, resource_type="User", metadata={"email": email})
             return error("invalid_credentials", "Invalid email or password.", status.HTTP_401_UNAUTHORIZED)
+        if "companies" in serializer.validated_data:
+            return Response({"error": {"code": "choose_company", "message": "Choose which company to sign in to.",
+                                       "details": serializer.validated_data["companies"]}},
+                            status=status.HTTP_409_CONFLICT)
         user = serializer.validated_data["user"]
+        if serializer.validated_data.get("otp_wrong"):  # the password was right: say it is the code, still count it
+            services.register_failed_login(email)
+            audit.record("auth.login_failed", request=request, resource_type="User", metadata={"email": email})
+            return error("two_factor_required",
+                         "That code is not correct or was already used. Wait for your app's next code and try again.",
+                         status.HTTP_401_UNAUTHORIZED)
+        if serializer.validated_data.get("otp_missing"):
+            return error("two_factor_required", "Enter the code from your authenticator app.",
+                         status.HTTP_401_UNAUTHORIZED)
         services.clear_failed_logins(email)
         audit.record("auth.login", request=request, user=user, resource=user)
         return session_response(user, request)
@@ -74,7 +89,7 @@ class RegisterView(PublicView):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        existing = User.objects.filter(email=data["email"]).first()
+        existing = User.objects.filter(email=data["email"], tenant=tenant).first()
         if existing:
             # Do not reveal that the address is registered; tell the owner instead.
             send_templated(to=existing.email, subject="Sign-up attempt", heading="You already have an account",
@@ -96,11 +111,10 @@ class VerifyEmailView(PublicView):
     def post(self, request):
         serializer = CodeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = User.objects.filter(email=serializer.validated_data["email"].lower()).first()
         try:
-            if user is None:
-                raise services.CodeError("Invalid or expired code.")
-            services.consume_code(user, EmailCode.Purpose.VERIFY_EMAIL, serializer.validated_data["code"])
+            user = services.consume_code_for(
+                accounts_for(serializer.validated_data["email"], request.public_tenant),
+                EmailCode.Purpose.VERIFY_EMAIL, serializer.validated_data["code"])
         except services.CodeError as exc:
             return error("invalid_code", str(exc), status.HTTP_400_BAD_REQUEST)
         User.objects.filter(pk=user.pk).update(is_email_verified=True)
@@ -114,10 +128,9 @@ class ResendCodeView(PublicView):
     def post(self, request):
         serializer = EmailSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = User.objects.filter(email=serializer.validated_data["email"].lower(), is_active=True,
-                                   is_email_verified=False).first()
-        if user:
-            services.send_verification_email(user)  # cooldown enforced inside
+        for user in accounts_for(serializer.validated_data["email"], request.public_tenant):
+            if user.is_active and not user.is_email_verified:
+                services.send_verification_email(user)  # cooldown enforced inside
         return Response(ACCEPTED)
 
 
@@ -127,9 +140,10 @@ class PasswordResetRequestView(PublicView):
     def post(self, request):
         serializer = EmailSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = User.objects.filter(email=serializer.validated_data["email"].lower(), is_active=True).first()
-        if user:
-            services.send_password_reset_email(user)
+        # Away from a company website, each account with this address gets its own code, named for its company.
+        for user in accounts_for(serializer.validated_data["email"], request.public_tenant):
+            if user.is_active:
+                services.send_password_reset_email(user)
         return Response(ACCEPTED)
 
 
@@ -140,11 +154,9 @@ class PasswordResetConfirmView(PublicView):
         serializer = PasswordResetConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        user = User.objects.filter(email=data["email"].lower(), is_active=True).first()
+        candidates = [u for u in accounts_for(data["email"], request.public_tenant) if u.is_active]
         try:
-            if user is None:
-                raise services.CodeError("Invalid or expired code.")
-            services.consume_code(user, EmailCode.Purpose.PASSWORD_RESET, data["code"])
+            user = services.consume_code_for(candidates, EmailCode.Purpose.PASSWORD_RESET, data["code"])
         except services.CodeError as exc:
             return error("invalid_code", str(exc), status.HTTP_400_BAD_REQUEST)
         with transaction.atomic():
@@ -179,7 +191,7 @@ class GoogleAuthView(PublicView):
             return error("invalid_google_token", "Google sign-in failed.", status.HTTP_401_UNAUTHORIZED)
         email, sub = claims["email"].lower(), claims["sub"]
         tenant = request.public_tenant
-        user = User.objects.filter(google_sub=sub).first() or User.objects.filter(email=email).first()
+        user = (User.objects.filter(google_sub=sub, tenant=tenant).first() if tenant else None) or account_for(email, tenant)
 
         if user is None:
             if tenant is None:
@@ -249,6 +261,18 @@ class AvatarView(APIView):
         audit.record(action, request=request, resource=user)
         return Response(UserSerializer(user).data)
 
+class SwitchRoleView(APIView):
+    """Use another of the roles you already hold. From the next request on, only that role's permissions apply."""
+
+    throttle_classes = [UserRateThrottle, SensitiveWriteThrottle]
+
+    def post(self, request):
+        user = roles.switch(request.user.pk, str(request.data.get("role", "")), request=request)
+        if user is None:
+            return error("role_not_held", "You do not hold that role.", status.HTTP_403_FORBIDDEN)
+        return Response(UserSerializer(user).data)
+
+
 class ChangePasswordView(APIView):
     allow_password_change_pending = True
     allow_unverified = True
@@ -316,7 +340,7 @@ class EmailChangeRequestView(APIView):
         EmailSerializer(data={"email": new_email}).is_valid(raise_exception=True)
         if not request.user.check_password(str(request.data.get("password", ""))):
             return error("invalid_password", "Password is incorrect.", status.HTTP_400_BAD_REQUEST)
-        if User.objects.filter(email=new_email).exists():
+        if email_taken(new_email, request.user.tenant):
             return error("email_unavailable", "That email address cannot be used.", status.HTTP_400_BAD_REQUEST)
         code = services.issue_code(request.user, EmailCode.Purpose.EMAIL_CHANGE, new_email)
         if code:
@@ -338,7 +362,7 @@ class EmailChangeConfirmView(APIView):
         except services.CodeError as exc:
             return error("invalid_code", str(exc), status.HTTP_400_BAD_REQUEST)
         user, old = request.user, request.user.email
-        if User.objects.filter(email=rec.new_email).exists():
+        if email_taken(rec.new_email, user.tenant, exclude=user.pk):
             return error("email_unavailable", "That email address cannot be used.", status.HTTP_400_BAD_REQUEST)
         user.email, user.is_email_verified = rec.new_email, True
         user.save(update_fields=["email", "is_email_verified", "updated_at"])

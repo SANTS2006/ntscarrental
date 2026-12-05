@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from apps.accounts.models import Role
+from apps.accounts.roles import holds
 
 from .models import Branch
 
@@ -19,7 +20,7 @@ class BranchSerializer(serializers.ModelSerializer):
     def validate_manager(self, manager):
         tenant = self.context["request"].user.tenant
         if manager is not None and (manager.tenant_id != getattr(tenant, "id", None)
-                                    or manager.role != Role.BRANCH_MANAGER):
+                                    or not holds(manager, Role.BRANCH_MANAGER)):
             raise serializers.ValidationError("Manager must be a branch manager of this company.")
         return manager
 

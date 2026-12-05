@@ -11,9 +11,12 @@ notifications from the same address.
    `backend/config/settings.py`.
 3. `render.yaml` lists every setting. Enter the secrets Render asks for, copying from your `backend/.env`:
    - Needed: `DATABASE_URL` (Neon **pooled** string), `BREVO_*`, `CLOUDINARY_*`.
-   - For backups: `R2_*`, `BACKUP_ENCRYPTION_KEY`, `DIRECT_DATABASE_URL`, `RESTORE_DATABASE_URL`.
-   - For online payments: the four `MONIME_*` secrets.
-   - Leave `REDIS_URL` and `GOOGLE_OAUTH_CLIENT_ID` empty unless you use them.
+   - For backups: `R2_*`, `BACKUP_ENCRYPTION_KEY`, `DIRECT_DATABASE_URL`.
+   - Leave `REDIS_URL` empty unless you use it.
+   - Not asked for; add under Environment when you need them: `MONIME_API_KEY`, `MONIME_SPACE_ID`,
+     `MONIME_WEBHOOK_SECRET` and `MONIME_AMOUNT_UNIT` (online payments), `RESTORE_DATABASE_URL` (restoring a
+     backup) and `GOOGLE_OAUTH_CLIENT_ID` (Google sign-in; in Google Cloud add the site's address as an
+     authorised JavaScript origin of that client).
 
    Do not copy the local values of `DJANGO_*`, `CORS_ALLOWED_ORIGINS` or `FRONTEND_BASE_URL`: the file sets the
    hosted ones.
@@ -108,10 +111,12 @@ server {
 }
 upstream app { server 127.0.0.1:8000; }   # add more daphne ports here to scale
 ```
-This configuration has not been run against this project; test it on a staging server first.
+This configuration has not been run against this project; test it on a staging server first. With nginx serving
+the frontend as above, Django does not write page content or titles into the HTML; to keep that, forward `/` to
+Django too.
 
 ## Outside services
-- **Monime webhook:** `https://<host>/api/v1/payments/webhooks/monime/`. Set `MONIME_AMOUNT_UNIT` only after
+- **Monime webhook** (booking and subscription payments): `https://<host>/api/v1/payments/webhooks/monime/`. Set `MONIME_AMOUNT_UNIT` only after
   confirming it with a real sandbox payment.
 - **Brevo:** verify the sender domain.
 - **Backups:** see [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md).
@@ -120,7 +125,8 @@ This configuration has not been run against this project; test it on a staging s
 - `GET /api/v1/health/` the process is up. `GET /api/v1/health/ready/` database and cache answer (503 if not).
 - Logs go to standard output with time and level; collect them through the service manager.
 - Alert on: readiness failing, `ERROR` lines, backup failure emails.
-- No error-tracking or metrics service is built in.
+- The platform's System health screen shows request counts, response times and errors for 30 days. It sends no
+  alerts, and no outside error-tracking service is connected.
 
 ## Updating
 1. Take a backup (`manage.py run_backup`).
@@ -132,7 +138,8 @@ Rolling back code does not undo migrations. Restore from the backup if a migrati
 
 ## Go-live checklist
 - [ ] `check --deploy` clean, and [SECURITY.md](SECURITY.md) "Before going live" done
-- [ ] One real sandbox payment, including the webhook
+- [ ] One real sandbox payment for a booking and one for a subscription, including the webhook
+- [ ] Google sign-in tried, if switched on
 - [ ] Real emails received: sign-up code, receipt, scheduled report
 - [ ] An image and a private document uploaded and opened
 - [ ] One backup taken and restored into the recovery database

@@ -22,7 +22,7 @@ from apps.accounts.models import Role, User
 from apps.audit import services as audit
 from apps.core.email import platform_name, send_templated
 
-from .models import Tenant, TenantSettings, TenantSite
+from .models import PlatformSettings, Tenant, TenantSettings, TenantSite
 
 CONNECTORS = {"and", "of", "the", "for"}
 
@@ -53,7 +53,7 @@ def create_tenant_with_admin(*, request, data: dict) -> tuple[Tenant, User, str]
         secondary_color=data["secondary_color"], plan=data.get("plan"), status=data["status"],
         contact_email=data["admin_email"], contact_phone=data["admin_phone"],
     )
-    TenantSettings.objects.create(tenant=tenant)
+    TenantSettings.objects.create(tenant=tenant, currency=PlatformSettings.load().default_currency)
     TenantSite.objects.create(tenant=tenant)
     from apps.fleet.services import seed_default_categories  # local import: avoids an app-load cycle
     seed_default_categories(tenant)

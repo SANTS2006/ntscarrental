@@ -2,17 +2,21 @@
 
 The pages are drawn by React, but search engines and link previews read the HTML first.
 """
+import hashlib
 import json
 import re
 from dataclasses import dataclass
 
 from django.conf import settings
+from django.core.cache import cache
 from django.http import HttpResponse
 from django.utils.html import escape
 from django.views.decorators.http import require_safe
 
+from apps.core import page_content
 from apps.tenants.models import POLICY_KEYS, PlatformSettings, Tenant
 
+PAGE_CACHE_SECONDS = 60
 SUMMARY = ("NTSCARRENTAL gives car rental companies their own booking website and one system for vehicles, "
            "reservations, payments, customers and staff.")
 
@@ -142,14 +146,30 @@ def page(request, path: str = ""):
     if not index.is_file():
         return HttpResponse("The website has not been built. Run `npm run build` in the frontend folder.",
                             status=404, content_type="text/plain")
+    # A listed page is kept for a minute so that a busy page does not ask the database each time. The build's
+    # timestamp is part of the key, so a new deployment never serves the old page.
+    key = "page:" + hashlib.sha256(f"{index.stat().st_mtime_ns}:{path.strip('/')}".encode()).hexdigest()
+    cached = cache.get(key)
+    if cached is not None:
+        return _response(cached, listed=True)
     meta = describe(path)
     html = index.read_text(encoding="utf-8")
     html = re.sub(r"<title>.*?</title>\s*", "", html, count=1, flags=re.S)
     html = re.sub(r'<meta name="description"[^>]*>\s*', "", html, count=1)
     head = f"<title data-seo>{escape(meta.title)}</title>\n    {head_tags(meta)}\n  </head>"
-    response = HttpResponse(html.replace("</head>", head, 1), status=meta.status)
-    response["Cache-Control"] = "no-cache"
-    if meta.path is None:
+    html = html.replace("</head>", head, 1)
+    listed = meta.path is not None and meta.status == 200
+    if listed:
+        body = page_content.for_path(meta.path, meta.title, meta.description)
+        html = html.replace('<div id="root"></div>', f'<div id="root"><main class="wrap py-16">{body}</main></div>', 1)
+        cache.set(key, html, PAGE_CACHE_SECONDS)
+    return _response(html, listed=listed, status=meta.status)
+
+
+def _response(html: str, *, listed: bool, status: int = 200) -> HttpResponse:
+    response = HttpResponse(html, status=status)
+    response["Cache-Control"] = f"public, max-age={PAGE_CACHE_SECONDS}" if listed else "no-cache"
+    if not listed:
         response["X-Robots-Tag"] = "noindex"
     return response
 

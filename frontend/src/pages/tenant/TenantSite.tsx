@@ -13,9 +13,11 @@ import { ContactForm } from '../../ui/ContactForm'
 import { Reveal } from '../../ui/Reveal'
 import { inkOn, systemPath } from '../../ui/format'
 import { SystemButton } from '../../ui/SystemButton'
-import { Empty, Field, Skeleton } from '../../ui/kit'
+import { Empty, Field } from '../../ui/kit'
+import { Loader } from '../../ui/Loader'
 import { Faqs } from '../central/CentralSite'
 import { VehicleCard, type PublicVehicle } from './VehicleCard'
+import { CustomerReviews } from './Reviews'
 
 type Ctx = { t: TenantSiteData }
 const useT = () => useOutletContext<Ctx>().t
@@ -33,7 +35,7 @@ export function TenantLayout() {
   const { pathname } = useLocation()
   const [openAt, setOpenAt] = useState<string | null>(null)
   const open = openAt === pathname
-  if (q.isLoading) return <div className="wrap py-16"><Skeleton rows={5} /></div>
+  if (q.isLoading) return <div className="wrap py-16"><Loader variant="page" /></div>
   if (q.isError || !q.data) {
     return <main className="grid min-h-screen place-items-center"><Seo title="Company not found" noindex /><Empty title="This company website is not available." action={<Link to="/" className="btn-primary">Go to the platform</Link>} /></main>
   }
@@ -65,7 +67,9 @@ export function TenantLayout() {
         <div className="progress" />
         <div className="wrap flex h-16 items-center justify-between gap-4">
           <Link to={base} className="flex min-w-0 items-center gap-3">
-            <span className="display grid size-9 shrink-0 place-items-center rounded-xl text-sm" style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{t.name.slice(0, 1).toUpperCase()}</span>
+            {t.logo
+              ? <img src={t.logo} alt="" className="size-9 shrink-0 rounded-xl bg-white object-contain p-0.5" />
+              : <span className="display grid size-9 shrink-0 place-items-center rounded-xl text-sm" style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>{t.name.slice(0, 1).toUpperCase()}</span>}
             <span className="display truncate text-lg text-strong">{t.name}</span>
           </Link>
           <nav aria-label="Main" className="hidden gap-6 lg:flex">{links.map(([to, label]) => <NavLink key={label} end={!to} to={base + to} className={link}>{label}</NavLink>)}</nav>
@@ -203,6 +207,8 @@ export function TenantHome() {
           </Reveal></Wrap>
         </div>
       )}
+
+      <CustomerReviews slug={t.slug} company={t.name} />
 
       {!!branches.data?.length && (
         <Wrap>

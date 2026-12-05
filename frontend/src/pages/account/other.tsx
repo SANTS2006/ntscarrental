@@ -2,6 +2,7 @@ import { Link, useOutletContext } from 'react-router-dom'
 import type { TenantSiteData } from '../../lib/site'
 import { Card, PageHeader } from '../../ui/kit'
 import { Faqs } from '../central/CentralSite'
+import { MyTickets } from './feedback'
 import { AccountSecurity } from '../shared/AccountSecurity'
 import { NotificationCentre } from '../shared/Notifications'
 import { ContactCards, POLICIES } from '../tenant/TenantSite'
@@ -20,7 +21,8 @@ export function AccountSupport() {
   const base = `/rentals/${t.slug}`
   return (
     <>
-      <PageHeader title="Help and support" description={`Contact ${t.name} directly. Have your booking reference ready.`} />
+      <PageHeader title="Help and support" description={`Send ${t.name} a question, or contact them directly.`} />
+      <MyTickets />
       <ContactCards t={t} />
       {!!t.site.faqs.length && <Card title="Common questions"><Faqs items={t.site.faqs} /></Card>}
       <Card title="Policies">

@@ -75,3 +75,39 @@ def test_scheduler_runs_each_job_once_per_interval():
     first = scheduler.run_due()
     assert "expire-unpaid-reservations" in first and "database-backup" not in first  # backups are not configured
     assert scheduler.run_due() == []
+
+
+def test_google_sign_in_is_allowed_only_when_configured(settings):
+    from apps.core.middleware import page_policy
+
+    settings.GOOGLE_OAUTH_CLIENT_ID = ""
+    assert "google" not in page_policy()
+    settings.GOOGLE_OAUTH_CLIENT_ID = "abc.apps.googleusercontent.com"
+    policy = page_policy()
+    assert "script-src 'self' https://accounts.google.com/gsi/client;" in policy
+    assert "frame-src https://accounts.google.com/gsi/" in policy
+
+
+def test_public_pages_carry_their_words_and_are_cached(client, settings, built, tenant):
+    from apps.tenants.models import TenantSite
+
+    TenantSite.objects.update_or_create(tenant=tenant, defaults={
+        "hero_title": "Cars <b>for</b> everyone", "faqs": [{"q": "Deposit?", "a": "Yes."}]})
+    page = settings.FRONTEND_DIST / "index.html"
+    page.write_text(page.read_text(encoding="utf-8").replace("<body>", '<body><div id="root"></div>'), encoding="utf-8")
+    faq = client.get("/faq")
+    assert "<h2>Does each company get its own website?</h2>" in faq.content.decode()
+    assert faq["Cache-Control"] == "public, max-age=60"
+    home = client.get(f"/rentals/{tenant.slug}").content.decode()
+    assert "Cars &lt;b&gt;for&lt;/b&gt; everyone" in home and "<b>for</b>" not in home
+    assert "<h2>Deposit?</h2>" in client.get(f"/rentals/{tenant.slug}/faq").content.decode()
+    private = client.get("/login")
+    assert "<main" not in private.content.decode() and private["Cache-Control"] == "no-cache"
+
+
+def test_only_anonymous_public_details_may_be_cached(client, tenant):
+    url = f"/api/v1/public/tenants/{tenant.slug}/"
+    r = client.get(url)
+    assert r["Cache-Control"] == "public, max-age=30" and "Authorization" in r["Vary"]
+    assert client.get(url, HTTP_AUTHORIZATION="Bearer x")["Cache-Control"] == "no-store"
+    assert client.get(f"/api/v1/public/tenants/{tenant.slug}/vehicles/")["Cache-Control"] == "no-store"

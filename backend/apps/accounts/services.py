@@ -69,6 +69,18 @@ def consume_code(user: User, purpose: str, code: str) -> EmailCode:
     raise CodeError(failure)
 
 
+def consume_code_for(users: list, purpose: str, code: str) -> User:
+    """Try the code against each account an email could mean, and return the one it belongs to."""
+    failure = CodeError("Invalid or expired code.")
+    for user in users:
+        try:
+            consume_code(user, purpose, code)
+            return user
+        except CodeError as exc:
+            failure = exc
+    raise failure
+
+
 def send_verification_email(user: User) -> None:
     code = issue_code(user, EmailCode.Purpose.VERIFY_EMAIL)
     if code is None:

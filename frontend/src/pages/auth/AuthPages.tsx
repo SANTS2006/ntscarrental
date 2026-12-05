@@ -4,10 +4,11 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowRight, BarChart3, CalendarCheck, Globe, KeyRound, Lock, Mail, Phone, ShieldCheck, User } from 'lucide-react'
-import { api, setTenantSlug, errorText } from '../../lib/api'
-import { useAuth } from '../../lib/auth'
+import { api, ApiError, setTenantSlug, errorText } from '../../lib/api'
+import { useAuth, websiteOf } from '../../lib/auth'
 import { Seo, useTenantSite } from '../../lib/site'
 import { Mark } from '../../ui/art'
+import { GoogleButton } from '../../ui/GoogleButton'
 import { Car3D } from '../../ui/Car3D'
 import { ThemeToggle } from '../../ui/ThemeToggle'
 import { inkOn } from '../../ui/format'
@@ -16,15 +17,18 @@ import { Alert, Field } from '../../ui/kit'
 /** Split-screen frame. On a company's pages it takes the company's name and colour. */
 function Shell({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
   const { slug } = useParams()
+  const { user } = useAuth()
   setTenantSlug(slug ?? null)
   const site = useTenantSite(slug).data
+  // On a company's pages its website; for a signed-in person (changing a password) their own; else the main one.
+  const website = slug ? `/rentals/${slug}` : websiteOf(user)
   const style = site ? ({ '--accent': site.primary_color, '--accent-ink': inkOn(site.primary_color) } as CSSProperties) : undefined
   const brand = site?.name ?? 'NTSCARRENTAL'
   return (
     <main style={style} className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       <Seo title={`${title} | ${brand}`} noindex />
       <aside className="night sticky top-0 hidden h-screen flex-col justify-between overflow-hidden p-10 text-white lg:flex xl:p-12">
-        <Link to={slug ? `/rentals/${slug}` : '/'} className="flex items-center gap-3"><Mark className="size-12" /><span className="display text-lg">{brand}</span></Link>
+        <Link to={website} className="flex items-center gap-3"><Mark className="size-12" /><span className="display text-lg">{brand}</span></Link>
         <div>
           <p className="display gradient-text max-w-md text-3xl xl:text-4xl">{slug ? 'Your next drive starts here.' : 'Operations, in one clear view.'}</p>
           <Car3D className="mt-4 max-h-[46vh]" />
@@ -41,12 +45,13 @@ function Shell({ title, intro, children }: { title: string; intro?: string; chil
       <section className="relative flex items-center justify-center bg-mist px-4 py-16 sm:px-6">
         <ThemeToggle className="!absolute right-4 top-4" />
         <div className="w-full max-w-md">
-          <Link to={slug ? `/rentals/${slug}` : '/'} className="mb-6 flex items-center justify-center gap-3 lg:hidden"><Mark className="size-12" /><span className="display text-strong">{brand}</span></Link>
+          <Link to={website} className="mb-6 flex items-center justify-center gap-3 lg:hidden"><Mark className="size-12" /><span className="display text-strong">{brand}</span></Link>
           <div className="card rise p-6 !shadow-lift sm:p-8">
             <h1 className="display text-3xl text-strong">{title}</h1>
             <div className="lane mt-4" />
             {intro && <p className="mt-4 text-sm text-muted">{intro}</p>}
             <div className="mt-6">{children}</div>
+            <Link to={website} className="btn-secondary mt-4 w-full"><Globe size={16} />{site ? `Go to ${site.name} website` : 'Go to website'}</Link>
           </div>
         </div>
       </section>
@@ -64,14 +69,18 @@ const loginSchema = z.object({ email: z.string().email('Enter a valid email'), p
 
 export function LoginPage() {
   const { slug } = useParams()
-  const { login } = useAuth()
+  const { login, google } = useAuth()
   const nav = useNavigate()
   const [err, setErr] = useState('')
+  const [companies, setCompanies] = useState<{ slug: string; name: string }[]>([])
+  const [needsCode, setNeedsCode] = useState(false)
+  const [otp, setOtp] = useState('')
+  const [chosen, setChosen] = useState<string>()
   const f = useForm({ resolver: zodResolver(loginSchema) })
-  const onSubmit = f.handleSubmit(async (v) => {
+  const enter = async (attempt: () => ReturnType<typeof login>) => {
     setErr('')
     try {
-      const u = await login(v.email, v.password)
+      const u = await attempt()
       nav(
         u.must_change_password ? '/change-password'
           : u.role === 'platform_admin' ? '/platform'
@@ -80,18 +89,37 @@ export function LoginPage() {
           : `/rentals/${slug ?? u.tenant_slug}/account`,
       )
     } catch (e) {
-      setErr(errorText(e))
+      if (e instanceof ApiError && e.code === 'choose_company') setCompanies(e.details as { slug: string; name: string }[])
+      else if (e instanceof ApiError && e.code === 'two_factor_required') {
+        setNeedsCode(true)
+        if (needsCode) setErr(errorText(e)) // a code was sent and refused
+      }
+      else setErr(errorText(e))
     }
-  })
+  }
+  const signIn = (v: z.infer<typeof loginSchema>, company = chosen) => {
+    setChosen(company)
+    return enter(() => login(v.email, v.password, company, needsCode ? otp.trim() : undefined))
+  }
+  const onSubmit = f.handleSubmit((v) => signIn(v))
   return (
     <Shell title="Sign in">
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <Field icon={<Mail size={17} />} label="Email" type="email" autoComplete="username" error={f.formState.errors.email?.message} {...f.register('email')} />
         <Field icon={<Lock size={17} />} label="Password" placeholder="Enter your password" type="password" autoComplete="current-password" error={f.formState.errors.password?.message} {...f.register('password')} />
         <p className="text-right text-sm"><Link className="link" to={slug ? `/rentals/${slug}/forgot-password` : '/forgot-password'}>Forgot your password?</Link></p>
+        {needsCode && <Field icon={<KeyRound size={17} />} label="Code from your authenticator app" placeholder="6 digits, or a backup code" required autoFocus autoComplete="one-time-code" maxLength={20} value={otp} onChange={(e) => setOtp(e.target.value)} />}
         {err && <Alert tone="error">{err}</Alert>}
         <Submit busy={f.formState.isSubmitting}>Sign in</Submit>
       </form>
+      {companies.length > 0 && (
+        <div className="mt-5 space-y-2" role="group" aria-label="Choose a company">
+          <p className="text-sm text-muted">You have an account with more than one company. Choose which to open.</p>
+          {companies.map((c) => <button key={c.slug} type="button" className="btn-secondary w-full" onClick={() => signIn(f.getValues() as z.infer<typeof loginSchema>, c.slug)}>{c.name}</button>)}
+        </div>
+      )}
+      {/* Customers of a company only: staff and administrators sign in with their password. */}
+      {slug && <GoogleButton text="signin_with" onToken={(token) => enter(() => google(token, false))} />}
       {slug && <p className="mt-6 text-center text-sm text-muted">New here? <Link className="link" to={`/rentals/${slug}/register`}>Create an account</Link></p>}
     </Shell>
   )
@@ -157,6 +185,7 @@ const registerSchema = z
 
 export function RegisterPage() {
   const { slug } = useParams()
+  const { google } = useAuth()
   const nav = useNavigate()
   const [err, setErr] = useState('')
   const f = useForm({ resolver: zodResolver(registerSchema) })
@@ -195,6 +224,16 @@ export function RegisterPage() {
         {err && <div className="sm:col-span-2"><Alert tone="error">{err}</Alert></div>}
         <div className="sm:col-span-2"><Submit busy={f.formState.isSubmitting}>Create account</Submit></div>
       </form>
+      {/* Signing up with Google needs no agreement tick, and none is recorded. */}
+      <GoogleButton text="signup_with" onToken={async (token) => {
+        setErr('')
+        try {
+          await google(token, false)
+          nav(`/rentals/${slug}/account`)
+        } catch (x) {
+          setErr(errorText(x))
+        }
+      }} />
       <p className="mt-6 text-center text-sm text-muted">Already registered? <Link className="link" to={`/rentals/${slug}/login`}>Sign in</Link></p>
     </Shell>
   )

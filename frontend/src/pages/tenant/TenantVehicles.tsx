@@ -9,7 +9,8 @@ import { ShowMore, fetchAll, usePagedList } from '../../lib/paging'
 import { Seo, type TenantSiteData } from '../../lib/site'
 import { VehiclePhoto } from '../../ui/art'
 import { money, words } from '../../ui/format'
-import { Alert, Empty, Field, Select, Skeleton } from '../../ui/kit'
+import { Alert, Empty, Field, Select } from '../../ui/kit'
+import { Loader } from '../../ui/Loader'
 import { useFeedback } from '../../ui/feedback'
 import { BookingPanel } from './BookingPanel'
 import { VehicleCard, type PublicVehicle } from './VehicleCard'
@@ -61,7 +62,7 @@ export function TenantVehicles() {
         </form>
         <div className="min-w-0">
           {q.isError && <Alert tone="error">{errorText(q.error)}</Alert>}
-          {q.isLoading && <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="skeleton h-80" />)}</div>}
+          {q.isLoading && <Loader variant="page" label="Loading vehicles…" />}
           {q.data && <p className="tabular mb-4 text-sm text-muted" role="status">{q.data.count} vehicle{q.data.count === 1 ? '' : 's'} {filters.pickup ? 'available for your dates' : 'in the fleet'}</p>}
           {q.data?.results.length === 0 && <div className="card"><Empty icon={<Car size={22} />} title="No vehicles match these criteria">Try different dates or fewer filters.</Empty></div>}
           <div className="stagger grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -100,7 +101,7 @@ export function TenantVehicleDetail() {
   const [params] = useSearchParams()
   const [shown, setShown] = useState(0)
   const q = useQuery({ queryKey: ['public-vehicle', t.slug, id], queryFn: () => api<PublicVehicle>(`/public/tenants/${t.slug}/vehicles/${id}/`), retry: false })
-  if (q.isLoading) return <div className="wrap py-10"><Skeleton rows={6} /></div>
+  if (q.isLoading) return <div className="wrap py-10"><Loader variant="page" /></div>
   if (!q.data) return <section className="wrap py-10"><Seo title="Vehicle not found" noindex /><Empty icon={<Car size={22} />} title="This vehicle is not available" action={<Link to={`/rentals/${t.slug}/vehicles`} className="btn-primary">Browse vehicles</Link>} /></section>
   const v = q.data
   const rates: [string, string | null][] = [

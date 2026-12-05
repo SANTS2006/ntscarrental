@@ -30,6 +30,10 @@ BRANCH_RESTRICTED_ROLES = {
 class UserManager(BaseUserManager):
     use_in_migrations = True
 
+    def get_by_natural_key(self, email):
+        # `createsuperuser` and the admin site know only the email: they mean the platform account.
+        return self.get(email=email.lower(), tenant__isnull=True)
+
     def create_user(self, email, password=None, **extra):
         if not email:
             raise ValueError("Email is required")
@@ -48,7 +52,7 @@ class UserManager(BaseUserManager):
 
 class User(AbstractBaseUser, PermissionsMixin, TimeStampedModel):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    email = models.EmailField(unique=True)
+    email = models.EmailField(db_index=True)  # unique per company: see the constraints
     full_name = models.CharField(max_length=150)
     phone = models.CharField(max_length=30, blank=True)
     role = models.CharField(max_length=20, choices=Role.choices, db_index=True)
@@ -64,7 +68,7 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampedModel):
     must_change_password = models.BooleanField(default=False)
     temp_password_expires_at = models.DateTimeField(null=True, blank=True)
     failed_login_count = models.PositiveSmallIntegerField(default=0)
-    google_sub = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    google_sub = models.CharField(max_length=64, null=True, blank=True)
     address = models.TextField(blank=True)
     country = models.CharField(max_length=2, blank=True)
     profile_picture = models.CharField(max_length=500, blank=True, help_text="R2 object key")
@@ -77,6 +81,10 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampedModel):
 
     class Meta:
         constraints = [
+            models.UniqueConstraint(fields=["email", "tenant"], name="user_email_once_per_company"),
+            models.UniqueConstraint(fields=["email"], condition=models.Q(tenant__isnull=True),
+                                    name="user_email_once_on_platform"),
+            models.UniqueConstraint(fields=["google_sub", "tenant"], name="user_google_once_per_company"),
             # Only platform admins may exist without a tenant, and they must not have one.
             models.CheckConstraint(
                 condition=models.Q(role="platform_admin") | models.Q(tenant__isnull=False),
@@ -137,6 +145,32 @@ class EmailCode(models.Model):
         indexes = [models.Index(fields=["user", "purpose", "-created_at"])]
 
 
+class RoleAssignment(models.Model):
+    """A role a staff member holds but is not using now. It grants nothing until they switch to it (roles.py)."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="other_roles")
+    role = models.CharField(max_length=20, choices=Role.choices)
+    branch = models.ForeignKey("branches.Branch", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    extra_permissions = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "role"], name="role_held_once"),
+            models.CheckConstraint(condition=~models.Q(role__in=["platform_admin", "customer"]),
+                                   name="only_company_staff_roles"),
+        ]
+
+    def clean(self):
+        if self.branch_id and self.branch.tenant_id != self.user.tenant_id:
+            raise ValidationError("Branch must belong to the user's tenant.")
+        if self.role in BRANCH_RESTRICTED_ROLES and not self.branch_id:
+            raise ValidationError("This role must be assigned to a branch.")
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        super().save(*args, **kwargs)
+
+
 class ConsentRecord(models.Model):
     """Evidence that a user explicitly accepted a legal document (never implied)."""
 
@@ -147,3 +181,19 @@ class ConsentRecord(models.Model):
     version = models.CharField(max_length=20)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     accepted_at = models.DateTimeField(auto_now_add=True)
+
+
+class TwoFactor(models.Model):
+    """An authenticator-app secret. It has no effect until `confirmed_at` is set."""
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="two_factor")
+    secret = models.CharField(max_length=255)  # encrypted, see totp.py
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    last_step = models.BigIntegerField(default=0)  # newest time step accepted, so a code works once
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class BackupCode(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+    code_hash = models.CharField(max_length=255)
+    used_at = models.DateTimeField(null=True, blank=True)

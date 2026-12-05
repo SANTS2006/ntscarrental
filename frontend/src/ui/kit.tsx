@@ -161,16 +161,6 @@ export function Alert({ tone = 'info', title, children }: { tone?: 'info' | 'suc
     </div>
   )
 }
-
-export function Skeleton({ rows = 4, className = '' }: { rows?: number; className?: string }) {
-  return (
-    <div role="status" aria-label="Loading" className={`space-y-3 ${className}`}>
-      {Array.from({ length: rows }, (_, i) => <div key={i} className="skeleton h-12" />)}
-      <span className="sr-only">Loading…</span>
-    </div>
-  )
-}
-
 export function Tabs<T extends string>({ value, onChange, items, label }: { value: T; onChange: (v: T) => void; items: { value: T; label: string; count?: number }[]; label: string }) {
   return (
     <div role="tablist" aria-label={label} className="flex max-w-full gap-1 overflow-x-auto rounded-xl border border-line bg-mist p-1">

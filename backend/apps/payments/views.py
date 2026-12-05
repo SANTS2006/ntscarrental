@@ -1,10 +1,12 @@
 import json
 
 from django.db import IntegrityError, transaction
+from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.throttling import UserRateThrottle
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.filters import SearchFilter
 from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
@@ -13,6 +15,8 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import Role
 from apps.accounts.rbac import has_perm
+from apps.billing import services as billing
+from apps.billing.models import SubscriptionCheckout
 from apps.core.permissions import CustomerEmailVerified, PasswordChangeNotRequired
 from apps.reservations.models import Reservation
 
@@ -119,7 +123,10 @@ class RecordPaymentView(APIView):
 class PaymentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     permission_classes = BASE
     serializer_class = PaymentSerializer
+    filter_backends = [DjangoFilterBackend, SearchFilter]
     filterset_fields = ["status", "method", "reservation"]
+    search_fields = ["reference", "reservation__reference", "reservation__customer__full_name",
+                     "reservation__customer__email"]
 
     def get_queryset(self):
         user = self.request.user
@@ -251,11 +258,18 @@ class MonimeWebhookView(APIView):
         if name in ("checkout_session.completed", "checkout_session.expired", "checkout_session.cancelled") \
                 and obj.get("type") == "checkout_session":
             payment = Payment.objects.filter(gateway_session_id=str(obj.get("id", ""))).first()
-            if payment is None:
+            checkout = None if payment else SubscriptionCheckout.objects.filter(
+                session_id=str(obj.get("id", "")) or "-").first()  # a company paying for its plan
+            if payment is None and checkout is None:
                 outcome = "unknown_session"
             else:
                 try:
-                    outcome = services.apply_session(payment, gateway.get_checkout_session(payment.gateway_session_id))
+                    if payment:
+                        outcome = services.apply_session(payment,
+                                                         gateway.get_checkout_session(payment.gateway_session_id))
+                    else:
+                        outcome = billing.apply_session(checkout, gateway.get_checkout_session(checkout.session_id),
+                                                        request=request)
                 except Exception as exc:
                     record.delete()  # an unprocessed event must not count as "already handled" on retry
                     if not isinstance(exc, gateway.GatewayError):

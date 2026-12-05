@@ -174,7 +174,7 @@ class CustomerViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets
         data = StaffCustomerCreateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         v = data.validated_data
-        if User.objects.filter(email=v["email"].lower()).exists():
+        if User.objects.filter(email=v["email"].lower(), tenant=actor.tenant).exists():
             raise ValidationError({"email": "This email address cannot be used."})
         user = account_services.create_customer(
             tenant=actor.tenant, email=v["email"].lower(), password=None, full_name=v["full_name"], phone=v["phone"],

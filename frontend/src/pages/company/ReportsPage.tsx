@@ -6,7 +6,8 @@ import { fetchAll } from '../../lib/paging'
 import { useAuth } from '../../lib/auth'
 import { ColumnChart } from '../../ui/charts'
 import { date, words } from '../../ui/format'
-import { Alert, Card, Empty, Field, PageHeader, Select, Skeleton } from '../../ui/kit'
+import { Alert, Card, Empty, Field, PageHeader, Select } from '../../ui/kit'
+import { Loader } from '../../ui/Loader'
 import { useFeedback } from '../../ui/feedback'
 
 interface Entry { key: string; title: string; section: string; grouped: boolean }
@@ -105,7 +106,7 @@ export function ReportsPage() {
         </div>
         <div className="mt-4 flex flex-wrap gap-2">{PRESETS.map(([label, range]) => <button key={label} type="button" onClick={() => { const [a, b] = range(new Date()); setFrom(iso(a)); setTo(iso(b)) }} className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold hover:bg-mist">{label}</button>)}</div>
       </Card>
-      {report.isLoading && <Skeleton rows={6} />}
+      {report.isLoading && <Loader variant="page" />}
       {report.isError && <Alert tone="error">{errorText(report.error)}</Alert>}
       {showChart && (
         <Card title={`${chartColumn.label} by ${group}`}>
