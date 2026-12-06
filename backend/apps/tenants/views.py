@@ -306,11 +306,34 @@ def sitemap_xml(request):
 def tenant_manifest(request, slug):
     """What a browser needs to install a company's website as an app: its name, colour, logo and start page."""
     tenant = get_object_or_404(Tenant, slug=slug, status__in=Tenant.LIVE_STATUSES)
-    icons = [{"src": storage.icon_url(tenant.logo, n), "sizes": f"{n}x{n}", "type": "image/png"} for n in (192, 512)]
-    if not icons[0]["src"]:
-        icons = [{"src": f"/icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png"} for n in (192, 512)]
+    icons = [{"src": storage.icon_url(tenant.logo, n) or f"/api/v1/public/tenants/{tenant.slug}/icon-{n}.png",
+              "sizes": f"{n}x{n}", "type": "image/png", "purpose": "any"} for n in (192, 512)]
     data = {"id": f"/rentals/{tenant.slug}", "name": tenant.name, "short_name": tenant.name[:12],
             "description": f"Rent a car from {tenant.name}.", "start_url": f"/rentals/{tenant.slug}", "scope": "/",
             "display": "standalone", "lang": "en", "background_color": "#ffffff", "theme_color": tenant.primary_color,
             "icons": icons}
     return JsonResponse(data, content_type="application/manifest+json")
+
+
+def tenant_icon(request, slug, size):
+    """A company without a logo still installs under its own mark: its first letter on its own colour."""
+    from io import BytesIO
+
+    from PIL import Image, ImageDraw, ImageFont
+
+    tenant = get_object_or_404(Tenant, slug=slug, status__in=Tenant.LIVE_STATUSES)
+    if size not in (180, 192, 512):
+        return HttpResponse(status=404)
+    colour = tenant.primary_color if len(tenant.primary_color) == 7 else "#1D4ED8"
+    rgb = tuple(int(colour[i:i + 2], 16) for i in (1, 3, 5))
+    ink = (7, 11, 20) if (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) > 150 else (255, 255, 255)
+    image = Image.new("RGB", (size, size), rgb)
+    draw = ImageDraw.Draw(image)
+    letter = (tenant.name.strip()[:1] or "?").upper()
+    font = ImageFont.load_default(size=int(size * 0.55))
+    draw.text((size / 2, size / 2), letter, fill=ink, font=font, anchor="mm")
+    out = BytesIO()
+    image.save(out, "PNG")
+    response = HttpResponse(out.getvalue(), content_type="image/png")
+    response["Cache-Control"] = "public, max-age=3600"
+    return response

@@ -1,5 +1,5 @@
 import { useFieldArray, useForm } from 'react-hook-form'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, Plus, Trash2 } from 'lucide-react'
 import { api, errorText } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
@@ -7,6 +7,7 @@ import { Seo } from '../../lib/site'
 import { Alert, Card, Field, PageHeader, TextArea } from '../../ui/kit'
 import { Loader } from '../../ui/Loader'
 import { useFeedback } from '../../ui/feedback'
+import { ColorField } from '../../ui/ColorPicker'
 import { LogoUpload } from '../../ui/LogoUpload'
 import { POLICIES } from '../tenant/TenantSite'
 
@@ -20,6 +21,7 @@ interface Form {
 
 export function CompanySiteSettings() {
   const { user } = useAuth()
+  const qc = useQueryClient()
   const { toast } = useFeedback()
   const isAdmin = user?.role === 'company_admin'
   const q = useQuery({ queryKey: ['company-site'], queryFn: () => api<Form>('/company/site/'), enabled: isAdmin })
@@ -27,7 +29,7 @@ export function CompanySiteSettings() {
   const faqs = useFieldArray({ control: f.control, name: 'site.faqs' })
   const save = useMutation({
     mutationFn: (v: Form) => api<Form>('/company/site/', { method: 'PATCH', json: v }),
-    onSuccess: () => toast('Website settings saved.'),
+    onSuccess: () => { toast('Website settings saved.'); qc.invalidateQueries({ queryKey: ['public-tenant'] }) },
     onError: (e) => toast(errorText(e), 'error'),
   })
   if (!isAdmin) return <Alert tone="warning">Only company administrators can edit the website.</Alert>
@@ -44,8 +46,8 @@ export function CompanySiteSettings() {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Company name" placeholder="e.g. Freetown Car Hire" required {...f.register('branding.name', { required: true })} />
             <Field label="Phone" placeholder="+23277000000" {...f.register('branding.contact_phone')} />
-            <Field label="Primary colour" type="color" hint="Buttons and highlights on your site." {...f.register('branding.primary_color')} />
-            <Field label="Secondary colour" type="color" {...f.register('branding.secondary_color')} />
+            <ColorField control={f.control} name="branding.primary_color" label="Primary colour" hint="Buttons, highlights and tints across your website and system." />
+            <ColorField control={f.control} name="branding.secondary_color" label="Secondary colour" hint="Dark panels: sidebar, banners and footer." />
             <Field label="Contact email" type="email" {...f.register('branding.contact_email')} />
             <Field label="Address" placeholder="Street, area and town" {...f.register('branding.address')} />
           </div>

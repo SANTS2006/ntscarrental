@@ -4,7 +4,7 @@ import { Navigate, useParams } from 'react-router-dom'
 import { Bell, CalendarDays, FileText, Heart, LayoutGrid, LifeBuoy, Receipt, Settings } from 'lucide-react'
 import { setTenantSlug } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
-import { Seo, useTenantSite } from '../../lib/site'
+import { Seo, useCompanyBrand, useTenantSite } from '../../lib/site'
 import { inkOn, systemPath } from '../../ui/format'
 import { Empty } from '../../ui/kit'
 import { Loader } from '../../ui/Loader'
@@ -15,6 +15,7 @@ export function AccountLayout() {
   setTenantSlug(slug ?? null)
   const { user } = useAuth()
   const q = useTenantSite(slug)
+  useCompanyBrand(slug)
   if (!user) return <Navigate to={`/rentals/${slug}/login`} replace />
   if (user.role !== 'customer') return <Navigate to={systemPath(user)} replace />
   if (user.tenant_slug !== slug) return <Navigate to={systemPath(user)} replace />

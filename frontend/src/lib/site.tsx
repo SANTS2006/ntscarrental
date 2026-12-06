@@ -1,6 +1,7 @@
-import { useRef, type MouseEvent } from 'react'
+import { useEffect, useRef, type MouseEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from './api'
+import { paintBrand, rememberSlug, setBrandState, useBrandState } from './brandStore'
 
 export interface PlatformPublic {
   platform_name: string
@@ -25,6 +26,7 @@ export interface TenantSiteData {
   name: string
   slug: string
   logo: string
+  icon: string
   primary_color: string
   secondary_color: string
   country: string
@@ -57,9 +59,26 @@ export const useTenantSite = (slug: string | undefined) =>
     staleTime: 300_000,
   })
 
+/** Paints the page in a company's own name, logo and colours for as long as the calling screen is shown. */
+export function useCompanyBrand(slug: string | null | undefined) {
+  const site = useTenantSite(slug ?? undefined).data
+  useEffect(() => {
+    if (!slug) return
+    if (!site) { setBrandState({ company: true, brand: null }); return () => setBrandState(null) }
+    rememberSlug(slug)
+    const brand = { name: site.name, logo: site.logo, icon: site.icon, primary: site.primary_color, secondary: site.secondary_color }
+    const undo = paintBrand(brand)
+    setBrandState({ company: true, brand })
+    return () => { undo(); setBrandState(null) }
+  }, [slug, site])
+}
+
 /** SEO head tags. React 19 hoists <title>/<meta>/<link> into <head> automatically. */
 export function Seo({ title, description, path, noindex }: { title: string; description?: string; path?: string; noindex?: boolean }) {
   const url = path ? `${window.location.origin}${path}` : undefined
+  const company = useBrandState()
+  const siteName = company ? (company.brand?.name ?? '') : 'NTSCARRENTAL'
+  const image = company ? (company.brand?.logo ?? '') : `${window.location.origin}/og-image.jpg`
   return (
     <>
       <title>{title}</title>
@@ -67,8 +86,8 @@ export function Seo({ title, description, path, noindex }: { title: string; desc
       {description && <meta property="og:description" content={description} />}
       <meta property="og:title" content={title} />
       <meta property="og:type" content="website" />
-      <meta property="og:site_name" content="NTSCARRENTAL" />
-      <meta property="og:image" content={`${window.location.origin}/og-image.jpg`} />
+      {siteName && <meta property="og:site_name" content={siteName} />}
+      {image && <meta property="og:image" content={image} />}
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={title} />
       {description && <meta name="twitter:description" content={description} />}

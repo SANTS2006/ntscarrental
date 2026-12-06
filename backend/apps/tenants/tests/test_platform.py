@@ -162,7 +162,7 @@ def test_public_tenant_branding_exposes_no_private_fields(platform_client, outbo
     platform_client.post("/api/v1/platform/tenants/", NEW, format="json")
     r = APIClient().get("/api/v1/public/tenants/newton-car-rentals/")
     assert r.status_code == 200
-    assert set(r.data) == {"name", "slug", "logo", "primary_color", "secondary_color", "country", "address",
+    assert set(r.data) == {"name", "slug", "logo", "icon", "primary_color", "secondary_color", "country", "address",
                            "contact_email", "contact_phone", "site"}
     assert "plan" not in r.data and "status" not in r.data
 

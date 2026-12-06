@@ -1,8 +1,8 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, Mail, MapPin, Menu, MessageCircle, Phone, Search, UserCog, X } from 'lucide-react'
-import { Seo, useTenantSite, type TenantSiteData } from '../../lib/site'
+import { Seo, useCompanyBrand, useTenantSite, type TenantSiteData } from '../../lib/site'
 import { api, setTenantSlug } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { NotificationBell } from '../../lib/NotificationBell'
@@ -12,6 +12,7 @@ import { Car3D } from '../../ui/Car3D'
 import { ContactForm } from '../../ui/ContactForm'
 import { FeedbackForm } from '../../ui/FeedbackForm'
 import { InstallApp } from '../../ui/InstallApp'
+import { NavSearch } from '../../ui/NavSearch'
 import { WhatsAppButton, waDigits, whatsappUrl } from '../../ui/WhatsApp'
 import { Reveal } from '../../ui/Reveal'
 import { inkOn, systemPath } from '../../ui/format'
@@ -38,17 +39,7 @@ export function TenantLayout() {
   const { pathname } = useLocation()
   const [openAt, setOpenAt] = useState<string | null>(null)
   const open = openAt === pathname
-  const colour = q.data?.primary_color
-  useEffect(() => {
-    // Installing from a company's website installs that company: its name, colour and logo, not the platform's.
-    if (!slug || !q.data) return
-    const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')
-    const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-    const [was, wasTheme] = [manifest?.href, theme?.content]
-    if (manifest) manifest.href = `/api/v1/public/tenants/${slug}/manifest.webmanifest`
-    if (theme && colour) theme.content = colour
-    return () => { if (manifest && was) manifest.href = was; if (theme && wasTheme) theme.content = wasTheme }
-  }, [slug, q.data, colour])
+  useCompanyBrand(slug)
   if (q.isLoading) return <div className="wrap py-16"><Loader variant="page" /></div>
   if (q.isError || !q.data) {
     return <main className="grid min-h-screen place-items-center"><Seo title="Company not found" noindex /><Empty title="This company website is not available." action={<Link to="/" className="btn-primary">Go to the platform</Link>} /></main>
@@ -87,6 +78,7 @@ export function TenantLayout() {
           </Link>
           <nav aria-label="Main" className="hidden gap-6 lg:flex">{links.map(([to, label]) => <NavLink key={label} end={!to} to={base + to} className={link}>{label}</NavLink>)}</nav>
           <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
+            <NavSearch pages={[...links.map(([to, label]) => ({ label, to: base + to, group: 'Website' })), ...POLICIES.map(([k, title]) => ({ label: title, to: `${base}/policies/${k}`, group: 'Policies' })), ...(user ? [] : [{ label: 'Sign in', to: `${base}/login`, group: 'Account' }, { label: 'Register', to: `${base}/register`, group: 'Account' }])]} />
             <ThemeToggle />
             {account}
             <button type="button" onClick={() => setOpenAt(open ? null : pathname)} aria-expanded={open} aria-label="Menu" className="btn-ghost btn-sm !px-2 lg:hidden">{open ? <X size={20} /> : <Menu size={20} />}</button>

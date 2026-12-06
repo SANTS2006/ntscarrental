@@ -18,6 +18,7 @@ public_urlpatterns = [
     path("contact/", contact.PlatformContactView.as_view(), name="public-contact"),
     path("tenants/<slug:slug>/contact/", contact.TenantContactView.as_view(), name="public-tenant-contact"),
     path("tenants/<slug:slug>/manifest.webmanifest", views.tenant_manifest, name="public-tenant-manifest"),
+    path("tenants/<slug:slug>/icon-<int:size>.png", views.tenant_icon, name="public-tenant-icon"),
     path("plans/", views.PublicPlansView.as_view(), name="public-plans"),
     path("tenants/<slug:slug>/", views.PublicTenantView.as_view(), name="public-tenant"),
 ]

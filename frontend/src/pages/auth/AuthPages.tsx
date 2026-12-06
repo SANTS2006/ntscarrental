@@ -6,12 +6,11 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowRight, BarChart3, CalendarCheck, Globe, KeyRound, Lock, Mail, Phone, ShieldCheck, User } from 'lucide-react'
 import { api, ApiError, setTenantSlug, errorText } from '../../lib/api'
 import { useAuth, websiteOf } from '../../lib/auth'
-import { Seo, useTenantSite } from '../../lib/site'
-import { Mark } from '../../ui/art'
+import { Seo, useCompanyBrand, usePlatformPublic, useTenantSite } from '../../lib/site'
+import { BrandMark } from '../../ui/BrandMark'
 import { GoogleButton } from '../../ui/GoogleButton'
 import { Car3D } from '../../ui/Car3D'
 import { ThemeToggle } from '../../ui/ThemeToggle'
-import { inkOn } from '../../ui/format'
 import { Alert, Field } from '../../ui/kit'
 
 /** Split-screen frame. On a company's pages it takes the company's name and colour. */
@@ -19,22 +18,26 @@ function Shell({ title, intro, children }: { title: string; intro?: string; chil
   const { slug } = useParams()
   const { user } = useAuth()
   setTenantSlug(slug ?? null)
-  const site = useTenantSite(slug).data
-  // On a company's pages its website; for a signed-in person (changing a password) their own; else the main one.
-  const website = slug ? `/rentals/${slug}` : websiteOf(user)
-  const style = site ? ({ '--accent': site.primary_color, '--accent-ink': inkOn(site.primary_color) } as CSSProperties) : undefined
-  const brand = site?.name ?? 'NTSCARRENTAL'
+  // A company's pages (and a company member changing their password) belong to that company alone.
+  const brandSlug = slug ?? user?.tenant_slug ?? undefined
+  useCompanyBrand(brandSlug)
+  const site = useTenantSite(brandSlug).data
+  const platform = usePlatformPublic().data
+  const website = brandSlug ? `/rentals/${brandSlug}` : websiteOf(user)
+  const style = undefined as CSSProperties | undefined
+  const brand = brandSlug ? (site?.name ?? '') : (platform?.platform_name ?? 'NTSCARRENTAL')
+  const contact = brandSlug ? { email: site?.contact_email, phone: site?.contact_phone } : { email: platform?.contact_email, phone: platform?.contact_phone }
   return (
     <main style={style} className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
-      <Seo title={`${title} | ${brand}`} noindex />
+      <Seo title={brand ? `${title} | ${brand}` : title} noindex />
       <aside className="night sticky top-0 hidden h-screen flex-col justify-between overflow-hidden p-10 text-white lg:flex xl:p-12">
-        <Link to={website} className="flex items-center gap-3"><Mark className="size-12" /><span className="display text-lg">{brand}</span></Link>
+        <Link to={website} className="flex items-center gap-3"><BrandMark className="size-12 shrink-0 rounded-xl" /><span className="display text-lg">{brand}</span></Link>
         <div>
-          <p className="display gradient-text max-w-md text-3xl xl:text-4xl">{slug ? 'Your next drive starts here.' : 'Operations, in one clear view.'}</p>
+          <p className="display gradient-text max-w-md text-3xl xl:text-4xl">{brandSlug ? 'Your next drive starts here.' : 'Operations, in one clear view.'}</p>
           <Car3D className="mt-4 max-h-[46vh]" />
           <div className="road" />
           <ul className="stagger mt-6 grid grid-cols-3 gap-3">
-            {(slug ? [[CalendarCheck, 'Live availability'], [ShieldCheck, 'Secure account'], [KeyRound, 'Quick pickup']] as const
+            {(brandSlug ? [[CalendarCheck, 'Live availability'], [ShieldCheck, 'Secure account'], [KeyRound, 'Quick pickup']] as const
               : [[CalendarCheck, 'Bookings'], [BarChart3, 'Reports'], [ShieldCheck, 'Role access']] as const).map(([Icon, text]) => (
               <li key={text} className="glass rounded-2xl p-3 text-xs font-semibold text-slate-200"><Icon size={18} className="mb-2 text-white" />{text}</li>
             ))}
@@ -45,13 +48,14 @@ function Shell({ title, intro, children }: { title: string; intro?: string; chil
       <section className="relative flex items-center justify-center bg-mist px-4 py-16 sm:px-6">
         <ThemeToggle className="!absolute right-4 top-4" />
         <div className="w-full max-w-md">
-          <Link to={website} className="mb-6 flex items-center justify-center gap-3 lg:hidden"><Mark className="size-12" /><span className="display text-strong">{brand}</span></Link>
+          <Link to={website} className="mb-6 flex items-center justify-center gap-3 lg:hidden"><BrandMark className="size-12 shrink-0 rounded-xl" /><span className="display text-strong">{brand}</span></Link>
           <div className="card rise p-6 !shadow-lift sm:p-8">
             <h1 className="display text-3xl text-strong">{title}</h1>
             <div className="lane mt-4" />
             {intro && <p className="mt-4 text-sm text-muted">{intro}</p>}
             <div className="mt-6">{children}</div>
-            <Link to={website} className="btn-secondary mt-4 w-full"><Globe size={16} />{site ? `Go to ${site.name} website` : 'Go to website'}</Link>
+            <Link to={website} className="btn-secondary mt-4 w-full"><Globe size={16} />{brand ? `Go to ${brand} website` : 'Go to website'}</Link>
+            {(contact.email || contact.phone) && <p className="mt-4 break-words text-center text-xs text-muted">Need help? {[contact.email, contact.phone].filter(Boolean).join(' · ')}</p>}
           </div>
         </div>
       </section>
@@ -76,6 +80,7 @@ export function LoginPage() {
   const [needsCode, setNeedsCode] = useState(false)
   const [otp, setOtp] = useState('')
   const [chosen, setChosen] = useState<string>()
+  const [googleToken, setGoogleToken] = useState('') // kept while the authenticator code is asked for
   const f = useForm({ resolver: zodResolver(loginSchema) })
   const enter = async (attempt: () => ReturnType<typeof login>) => {
     setErr('')
@@ -101,7 +106,14 @@ export function LoginPage() {
     setChosen(company)
     return enter(() => login(v.email, v.password, company, needsCode ? otp.trim() : undefined))
   }
-  const onSubmit = f.handleSubmit((v) => signIn(v))
+  const withGoogle = (token: string) => {
+    setGoogleToken(token)
+    return enter(() => google(token, false, needsCode ? otp.trim() : undefined))
+  }
+  const onSubmit = (e: React.FormEvent) => {
+    if (googleToken && needsCode) { e.preventDefault(); return withGoogle(googleToken) }
+    return f.handleSubmit((v) => signIn(v))(e)
+  }
   return (
     <Shell title="Sign in">
       <form onSubmit={onSubmit} noValidate className="space-y-4">
@@ -118,8 +130,8 @@ export function LoginPage() {
           {companies.map((c) => <button key={c.slug} type="button" className="btn-secondary w-full" onClick={() => signIn(f.getValues() as z.infer<typeof loginSchema>, c.slug)}>{c.name}</button>)}
         </div>
       )}
-      {/* Customers of a company only: staff and administrators sign in with their password. */}
-      {slug && <GoogleButton text="signin_with" onToken={(token) => enter(() => google(token, false))} />}
+      {/* Everyone with an account: Google proves the address, and two-step sign-in is still asked for. */}
+      <GoogleButton text="signin_with" onToken={withGoogle} />
       {slug && <p className="mt-6 text-center text-sm text-muted">New here? <Link className="link" to={`/rentals/${slug}/register`}>Create an account</Link></p>}
     </Shell>
   )
@@ -213,7 +225,7 @@ export function RegisterPage() {
         <Field icon={<Lock size={17} />} label="Confirm password" placeholder="Repeat the password" type="password" autoComplete="new-password" error={e.confirm_password?.message} {...f.register('confirm_password')} />
         <div className="sm:col-span-2">
           {/* The documents open in a new tab so nothing typed here is lost. */}
-          <label className="check"><input type="checkbox" required aria-invalid={!!e.accept_terms} {...f.register('accept_terms')} /><span>I agree to the <Link className="link" to="/legal/terms" target="_blank">Terms of Use</Link> and <Link className="link" to="/legal/privacy" target="_blank">Privacy Policy</Link></span></label>
+          <label className="check"><input type="checkbox" required aria-invalid={!!e.accept_terms} {...f.register('accept_terms')} /><span>I agree to the <Link className="link" to={slug ? `/rentals/${slug}/policies/terms` : '/legal/terms'} target="_blank">Terms and Conditions</Link> and <Link className="link" to={slug ? `/rentals/${slug}/policies/privacy` : '/legal/privacy'} target="_blank">Privacy Policy</Link></span></label>
           {site && own.length > 0 && (
             <p className="mt-1 text-xs text-muted">{site.name} also publishes its own {own.map(([key, label], i) => (
               <span key={key}>{i > 0 && ' and '}<Link className="link" to={`/rentals/${slug}/policies/${key}`} target="_blank">{label}</Link></span>

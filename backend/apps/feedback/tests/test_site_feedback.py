@@ -87,3 +87,21 @@ def test_branded_email_uses_the_companys_own_details(world):
     name = PlatformSettings.load().platform_name
     assert name not in render_branded(heading="Hello", paragraphs=["x"], tenant=alpha)
     assert name in render_branded(heading="Hello", paragraphs=["x"])
+
+
+def test_company_without_a_logo_gets_its_own_letter_icon_never_the_platforms(world):
+    api = APIClient()
+    r = api.get("/api/v1/public/tenants/alpha/icon-192.png")
+    assert r.status_code == 200 and r["Content-Type"] == "image/png" and r.content[:4] == b"\x89PNG"
+    assert api.get("/api/v1/public/tenants/alpha/icon-99.png").status_code == 404
+    assert api.get("/api/v1/public/tenants/alpha/").json()["icon"] == "/api/v1/public/tenants/alpha/icon-180.png"
+    icons = api.get("/api/v1/public/tenants/alpha/manifest.webmanifest").json()["icons"]
+    assert all("/tenants/alpha/" in i["src"] for i in icons)
+
+
+def test_company_pages_carry_the_companys_name_for_search_engines(world, settings, tmp_path):
+    (tmp_path / "index.html").write_text("<html><head><title>x</title></head><body><div id=\"root\"></div></body></html>")
+    settings.FRONTEND_DIST = tmp_path
+    page = APIClient().get("/rentals/alpha/").content.decode()
+    assert 'content="Alpha"' in page and 'og:site_name" content="NTSCARRENTAL"' not in page
+    assert "<title data-seo>Alpha</title>" in APIClient().get("/rentals/alpha/login").content.decode()

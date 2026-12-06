@@ -2,7 +2,7 @@ import pytest
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.accounts.models import ConsentRecord, EmailCode, Role, User
+from apps.accounts.models import ConsentRecord, EmailCode, Role, TwoFactor, User
 from apps.audit.models import AuditLog
 from apps.tenants.models import Tenant
 
@@ -229,9 +229,43 @@ def test_google_rejects_unverified_google_email(api, google):
     assert api.post("/api/v1/auth/google/", {"id_token": "t", "accept_terms": True}, format="json").status_code == 401
 
 
-def test_google_cannot_sign_into_staff_account(api, google, tenant):
+def test_google_signs_in_existing_staff_but_never_creates_them(api, google, tenant):
     User.objects.create_user("gina@example.com", PW, full_name="Staff", role=Role.COMPANY_ADMIN, tenant=tenant)
-    assert api.post("/api/v1/auth/google/", {"id_token": "t", "accept_terms": True}, format="json").status_code == 401
+    r = api.post("/api/v1/auth/google/", {"id_token": "t"}, format="json")
+    assert r.status_code == 200 and r.data["user"]["role"] == Role.COMPANY_ADMIN
+    other = Tenant.objects.create(name="Other", slug="other", country="SL", status="active")
+    User.objects.create_user("lee@example.com", PW, full_name="Lee", role=Role.COMPANY_ADMIN, tenant=other)
+    google["email"], google["sub"] = "lee@example.com", "g-999"
+    r = api.post("/api/v1/auth/google/", {"id_token": "t"}, format="json")  # staff elsewhere: here only a customer
+    assert r.data["user"]["role"] == Role.CUSTOMER and r.data["user"]["tenant_slug"] == tenant.slug
+
+
+def test_google_signs_in_the_platform_administrator_without_a_company(google, db):
+    User.objects.create_superuser("gina@example.com", PW, full_name="Root")
+    r = APIClient().post("/api/v1/auth/google/", {"id_token": "t"}, format="json")
+    assert r.status_code == 200 and r.data["user"]["role"] == Role.PLATFORM_ADMIN
+    google["email"], google["sub"] = "stranger@example.com", "g-1"
+    assert APIClient().post("/api/v1/auth/google/", {"id_token": "t"}, format="json").status_code == 400  # not created
+
+
+def test_google_does_not_skip_two_step_sign_in(google, db):
+    import time
+
+    from apps.accounts import totp
+
+    root = User.objects.create_superuser("gina@example.com", PW, full_name="Root")
+    secret = totp.begin(root)
+    TwoFactor.objects.filter(user=root).update(confirmed_at=timezone.now())
+    url = "/api/v1/auth/google/"
+    assert APIClient().post(url, {"id_token": "t"}, format="json").data["error"]["code"] == "two_factor_required"
+    assert APIClient().post(url, {"id_token": "t", "otp": "000000"}, format="json").status_code == 401
+    good = totp.code_at(secret, int(time.time() // 30))
+    assert APIClient().post(url, {"id_token": "t", "otp": good}, format="json").status_code == 200
+
+
+def test_google_refuses_a_deactivated_account(api, google, tenant):
+    User.objects.create_user("gina@example.com", PW, full_name="Staff", role=Role.COMPANY_ADMIN, tenant=tenant, is_active=False)
+    assert api.post("/api/v1/auth/google/", {"id_token": "t"}, format="json").status_code == 401
 
 
 def test_google_token_failure_is_generic_401(api, monkeypatch):

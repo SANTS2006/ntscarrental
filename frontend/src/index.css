@@ -38,6 +38,7 @@
 :root {
   --accent: var(--color-signal-500);
   --accent-ink: #ffffff;
+  --busy-logo: url("/logo-160.webp");
   color-scheme: light;
 }
 
@@ -267,3 +268,42 @@
   .card { box-shadow: none; }
   .reveal { opacity: 1; transform: none; }
 }
+
+
+/* A company's own colours. Its primary colour tints the surfaces, lines and every blue the system uses; its
+   secondary colour sets the dark panels (sidebar, hero, footer). Set by paintBrand() on the page element. */
+:root.branded {
+  --color-signal-400: color-mix(in srgb, var(--accent) 72%, #fff);
+  --color-signal-500: var(--accent);
+  --color-signal-600: color-mix(in srgb, var(--accent) 84%, #000);
+  --color-signal-700: color-mix(in srgb, var(--accent) 66%, #000);
+  --color-signal-100: color-mix(in srgb, var(--accent) 22%, #fff);
+  --color-signal-50: color-mix(in srgb, var(--accent) 10%, #fff);
+  --color-mist: color-mix(in srgb, var(--accent) 5%, #fff);
+  --color-hover: color-mix(in srgb, var(--accent) 10%, #fff);
+  --color-line: color-mix(in srgb, var(--accent) 13%, #e4e8f0);
+  --color-edge: color-mix(in srgb, var(--accent) 22%, #cbd5e1);
+  --color-ink-950: color-mix(in srgb, var(--brand2) 42%, #04060b);
+  --color-ink-900: color-mix(in srgb, var(--brand2) 52%, #070a12);
+  --color-ink-800: color-mix(in srgb, var(--brand2) 62%, #0b1020);
+  --color-ink-700: color-mix(in srgb, var(--brand2) 72%, #111830);
+}
+:root.branded.dark {
+  --color-surface: color-mix(in srgb, var(--accent) 7%, #0c1322);
+  --color-mist: color-mix(in srgb, var(--accent) 8%, #070b14);
+  --color-hover: color-mix(in srgb, var(--accent) 15%, #0f1626);
+  --color-line: color-mix(in srgb, var(--accent) 18%, #1a2338);
+  --color-edge: color-mix(in srgb, var(--accent) 28%, #2a3652);
+  --color-signal-50: color-mix(in srgb, var(--accent) 16%, transparent);
+  --color-signal-100: color-mix(in srgb, var(--accent) 32%, transparent);
+  --color-signal-700: color-mix(in srgb, var(--accent) 55%, #fff);
+}
+
+/* Any button that has started a request shows the logo inside a turning ring and cannot be pressed again. */
+button[aria-busy="true"], a.btn[aria-busy="true"] { position: relative; pointer-events: none; color: transparent !important; text-shadow: none !important; }
+button[aria-busy="true"] > *, a.btn[aria-busy="true"] > * { visibility: hidden; }
+button[aria-busy="true"]::before, a.btn[aria-busy="true"]::before { content: ""; position: absolute; inset: 0; margin: auto; width: 1.05em; height: 1.05em; border-radius: 999px; background: var(--busy-logo) center / cover no-repeat, #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12); }
+button[aria-busy="true"]::after, a.btn[aria-busy="true"]::after { content: ""; position: absolute; inset: 0; margin: auto; width: 1.7em; height: 1.7em; border-radius: 999px; border: 2px solid color-mix(in srgb, var(--busy-ring, var(--accent)) 25%, transparent); border-top-color: var(--busy-ring, var(--accent)); animation: turn 0.8s linear infinite; }
+.btn-primary[aria-busy="true"] { --busy-ring: var(--accent-ink); }
+.btn-danger[aria-busy="true"] { --busy-ring: #fff; }
+@media (prefers-reduced-motion: reduce) { button[aria-busy="true"]::after, a.btn[aria-busy="true"]::after { animation-duration: 2.4s; } }

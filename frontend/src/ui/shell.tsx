@@ -4,7 +4,9 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Globe, Menu, UserCog, X } from 'lucide-react'
 import { NotificationBell } from '../lib/NotificationBell'
 import { useAuth } from '../lib/auth'
-import { Mark } from './art'
+import { BrandMark } from './BrandMark'
+import { InstallApp } from './InstallApp'
+import { NavSearch, type SearchPage } from './NavSearch'
 import { EditableAvatar } from './Avatar'
 import { ROLE_LABELS } from './format'
 import { ThemeToggle } from './ThemeToggle'
@@ -19,7 +21,7 @@ function Sidebar({ groups, brand, home, onNavigate }: { groups: NavGroup[]; bran
   return (
     <div className="night flex h-full flex-col border-r border-white/5 text-slate-300">
       <Link to={home} onClick={onNavigate} className="flex items-center gap-3 px-5 py-5">
-        <Mark className="size-10" />
+        <BrandMark className="size-10 shrink-0 rounded-xl" />
         <span className="display truncate text-base text-white">{brand}</span>
       </Link>
       <nav aria-label="Main" className="flex-1 space-y-6 overflow-y-auto px-3 pb-6">
@@ -44,6 +46,7 @@ function Sidebar({ groups, brand, home, onNavigate }: { groups: NavGroup[]; bran
           )
         })}
       </nav>
+      <div className="px-4 pb-3 empty:hidden"><InstallApp className="btn-secondary btn-sm w-full" /></div>
       {user && (
         <div className="flex items-center gap-3 border-t border-white/10 px-4 py-4">
           <EditableAvatar />
@@ -72,6 +75,11 @@ export function AppShell({ groups, brand, home, accountPath, website, notificati
     if (!open && d.open) d.close()
   }, [open])
   useEffect(() => { window.scrollTo({ top: 0 }) }, [pathname])
+  const pages: SearchPage[] = [
+    ...groups.flatMap((g) => g.items.filter((i) => i.show !== false).map((i) => ({ label: i.label, to: i.to, group: g.title }))),
+    { label: 'My account', to: accountPath, group: 'Account' },
+    { label: 'Go to website', to: website, group: 'Website' },
+  ]
   const current = groups.flatMap((g) => g.items).find((i) => (i.end ? pathname === i.to : pathname.startsWith(i.to)))
   return (
     <div className="min-h-screen bg-mist lg:pl-64">
@@ -87,6 +95,7 @@ export function AppShell({ groups, brand, home, accountPath, website, notificati
         <Link to={website} aria-label="Go to website" title="Go to website" className="btn-secondary btn-sm shrink-0 !px-2.5 sm:!px-3">
           <Globe size={16} /><span className="hidden sm:inline">Go to website</span>
         </Link>
+        <NavSearch pages={pages} />
         <ThemeToggle />
         <NotificationBell allPath={notificationsPath} />
         <UserMenu links={[{ to: accountPath, label: 'Account', icon: <UserCog size={16} /> }]} />

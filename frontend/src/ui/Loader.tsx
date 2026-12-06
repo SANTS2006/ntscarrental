@@ -1,10 +1,10 @@
-// Loading indicators built on the system's logo: the logo breathes inside a turning ring.
-import { Mark } from './art'
+// Loading indicators built on the logo of whoever's system this is: the logo breathes inside a turning ring.
+import { BrandMark } from './BrandMark'
 
 export function LogoSpinner({ className = 'size-16' }: { className?: string }) {
   return (
     <span className={`logo-loader ${className}`} aria-hidden="true">
-      <Mark className="logo-loader-mark" />
+      <BrandMark className="logo-loader-mark" />
     </span>
   )
 }

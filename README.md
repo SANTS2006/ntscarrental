@@ -40,7 +40,8 @@ The main website shows no sign-in link: five quick clicks on the same empty spac
 - Company registration, branding, vehicle listings, services, event enquiries and a QR catalogue
 - Contact forms on the main and company websites
 - Customer reviews on company websites (one per returned booking, shown with the first name)
-- Google sign-in on company websites (appears once `GOOGLE_OAUTH_CLIENT_ID` is set)
+- Google sign-in on every sign-in page, platform administrator included (appears once `GOOGLE_OAUTH_CLIENT_ID` is
+  set). It signs in existing accounts and registers customers only, and still asks for the authenticator code
 - Pages such as the home page and legal pages are also written into the HTML by the server, and anonymous public
   data is cached for 30 seconds
 - Terms of Use and Privacy Policy; customers must tick that they agree before creating an account with the form
@@ -92,7 +93,11 @@ The main website shows no sign-in link: five quick clicks on the same empty spac
   reads all of it (Feedback page); a company administrator reads their own company's
 - WhatsApp chat button and contact card on the main website and on each company website (set the number under
   Settings / Website settings), with the first message already written
-- Installable as an app (PWA) with an offline page; a company's website installs under the company's own name,
+- Page search on every navigation bar (Ctrl+K) that opens a panel over the page
+- A real colour picker for a company's two brand colours; they tint the company's whole website and system, and
+  inside a company's area only the company's own name, logo and colours show, never the platform's
+- Every button that starts a request shows the logo turning inside a ring until it finishes
+- Installable as an app (PWA) on Android, iPhone/iPad (Share, Add to Home Screen) and computers, with an offline page; a company's website installs under the company's own name,
   colour and logo. Search engines get server-written titles, descriptions, a sitemap and structured data
 - Emails carry the sender's own name, logo, colour and contact details: the platform's, or the company's
 - A 3D car on the public and sign-in pages (plain WebGL) and animations that respect the reduced-motion setting

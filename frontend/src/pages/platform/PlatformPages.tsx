@@ -9,6 +9,7 @@ import { api, errorText } from '../../lib/api'
 import { fetchAll } from '../../lib/paging'
 import { useAuth } from '../../lib/auth'
 import { useUnreadMessages } from '../../lib/contactMessages'
+import { ColorField } from '../../ui/ColorPicker'
 import { useUnreadFeedback } from '../../lib/siteFeedback'
 import { BarList, ColumnChart, Donut } from '../../ui/charts'
 import { date, money, words } from '../../ui/format'
@@ -145,8 +146,8 @@ function NewCompany({ onClose }: { onClose: () => void }) {
         <Field label="Country code" required placeholder="SL" maxLength={2} error={e.country?.message} {...f.register('country')} />
         <Field label="Business address" placeholder="Street, area and town" {...f.register('address')} />
         <Field label="Registration number" placeholder="Business registration number" {...f.register('registration_number')} />
-        <Field label="Primary colour" type="color" error={e.primary_color?.message} {...f.register('primary_color')} />
-        <Field label="Secondary colour" type="color" error={e.secondary_color?.message} {...f.register('secondary_color')} />
+        <ColorField control={f.control} name="primary_color" label="Primary colour" hint="Buttons, highlights and tints across the company's website and system." />
+        <ColorField control={f.control} name="secondary_color" label="Secondary colour" hint="Dark panels: sidebar, banners and footer." />
         <Select label="Plan" {...f.register('plan')}><option value="">No plan</option>{plans.data?.results.filter((p) => p.is_active).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>
         {err && <div className="sm:col-span-2"><Alert tone="error">{err}</Alert></div>}
         <button disabled={m.isPending} className="btn-primary sm:col-span-2">{m.isPending ? 'Registering…' : 'Register and send onboarding email'}</button>
@@ -177,8 +178,8 @@ function EditCompany({ tenant, onClose }: { tenant: Tenant; onClose: () => void 
         <Field label="Contact phone" {...f.register('contact_phone')} />
         <Field label="Business address" placeholder="Street, area and town" {...f.register('address')} />
         <Field label="Registration number" placeholder="Business registration number" {...f.register('registration_number')} />
-        <Field label="Primary colour" type="color" {...f.register('primary_color')} />
-        <Field label="Secondary colour" type="color" {...f.register('secondary_color')} />
+        <ColorField control={f.control} name="primary_color" label="Primary colour" />
+        <ColorField control={f.control} name="secondary_color" label="Secondary colour" />
         <Select label="Plan" {...f.register('plan')}><option value="">No plan</option>{plans.data?.results.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>
         <div className="flex justify-end gap-2 sm:col-span-2">
           <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>

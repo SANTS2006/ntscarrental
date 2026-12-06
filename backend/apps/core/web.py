@@ -13,7 +13,7 @@ from django.http import HttpResponse
 from django.utils.html import escape
 from django.views.decorators.http import require_safe
 
-from apps.core import page_content
+from apps.core import page_content, storage
 from apps.tenants.models import POLICY_KEYS, PlatformSettings, Tenant
 
 PAGE_CACHE_SECONDS = 60
@@ -56,6 +56,8 @@ class Meta:
     path: str | None = None  # set only for pages search engines should list
     status: int = 200
     data: dict | None = None  # structured data
+    site_name: str = "NTSCARRENTAL"  # a company's own pages carry the company's name, never the platform's
+    image: str = ""
 
 
 def describe(path: str) -> Meta:
@@ -72,7 +74,9 @@ def describe(path: str) -> Meta:
                 data["email"] = contact
         return Meta(f"{title} | NTSCARRENTAL", description, f"/{path}", data=data)
     if PRIVATE.match(path):
-        return Meta("NTSCARRENTAL")
+        company = re.match(r"rentals/([-\w]+)/", path)
+        owner = company and Tenant.objects.filter(slug=company[1], status__in=Tenant.LIVE_STATUSES).first()
+        return Meta(owner.name, site_name=owner.name) if owner else Meta("NTSCARRENTAL")
     parts = path.split("/")
     if parts[0] == "rentals" and len(parts) >= 2 and re.fullmatch(r"[-a-zA-Z0-9_]+", parts[1]):
         found = _tenant(parts[1], "/".join(parts[2:]))
@@ -102,11 +106,14 @@ def _tenant(slug: str, rest: str) -> Meta | None:
                     data[key] = value
         else:
             title = f"{title} | {tenant.name}"
-        return Meta(title, description, f"{home}/{rest}".rstrip("/"), data=data)
+        return Meta(title, description, f"{home}/{rest}".rstrip("/"), data=data, site_name=tenant.name,
+                    image=storage.public_url(tenant.logo))
     if re.fullmatch(r"vehicles/[0-9a-fA-F-]{36}", rest):
-        return Meta(f"Vehicle | {tenant.name}", f"A car for rent from {tenant.name}.", f"{home}/{rest}")
+        return Meta(f"Vehicle | {tenant.name}", f"A car for rent from {tenant.name}.", f"{home}/{rest}",
+                    site_name=tenant.name, image=storage.public_url(tenant.logo))
     if rest.startswith("policies/") and rest.split("/", 1)[1] in POLICY_KEYS:
-        return Meta(f"Policy | {tenant.name}", f"A policy of {tenant.name}.", f"{home}/{rest}")
+        return Meta(f"Policy | {tenant.name}", f"A policy of {tenant.name}.", f"{home}/{rest}",
+                    site_name=tenant.name, image=storage.public_url(tenant.logo))
     return None
 
 
@@ -120,20 +127,19 @@ def head_tags(meta: Meta) -> str:
         return tag("meta", name="robots", content="noindex,nofollow")
     base = settings.FRONTEND_BASE_URL
     url = f"{base}{meta.path}"
-    image = f"{base}/og-image.jpg"
+    image = meta.image or (f"{base}/og-image.jpg" if meta.site_name == "NTSCARRENTAL" else "")
     tags = [
         tag("meta", name="description", content=meta.description),
         tag("link", rel="canonical", href=url),
         tag("meta", property="og:type", content="website"),
-        tag("meta", property="og:site_name", content="NTSCARRENTAL"),
+        tag("meta", property="og:site_name", content=meta.site_name),
         tag("meta", property="og:title", content=meta.title),
         tag("meta", property="og:description", content=meta.description),
         tag("meta", property="og:url", content=url),
-        tag("meta", property="og:image", content=image),
+        *([tag("meta", property="og:image", content=image), tag("meta", name="twitter:image", content=image)] if image else []),
         tag("meta", name="twitter:card", content="summary_large_image"),
         tag("meta", name="twitter:title", content=meta.title),
         tag("meta", name="twitter:description", content=meta.description),
-        tag("meta", name="twitter:image", content=image),
     ]
     if meta.data:
         # "<" is escaped so that text typed by a company can never close the script element.

@@ -7,6 +7,7 @@ import { Car3D } from '../../ui/Car3D'
 import { ContactForm } from '../../ui/ContactForm'
 import { FeedbackForm } from '../../ui/FeedbackForm'
 import { InstallApp } from '../../ui/InstallApp'
+import { NavSearch } from '../../ui/NavSearch'
 import { WhatsAppButton, waDigits, whatsappUrl } from '../../ui/WhatsApp'
 import { Reveal } from '../../ui/Reveal'
 import { ThemeToggle } from '../../ui/ThemeToggle'
@@ -46,6 +47,7 @@ export function CentralLayout() {
           <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
             {nav.map(([to, label]) => <NavLink key={to} end={to === '/'} to={to} className={link}>{label}</NavLink>)}
           </nav>
+          <NavSearch light pages={[...nav, ['/about', 'About'] as const, ...LEGAL.map(([k, t]) => [`/legal/${k}`, t] as const)].map(([to, label]) => ({ label, to, group: to.startsWith('/legal') ? 'Legal' : 'Pages' }))} />
           <ThemeToggle className="!text-slate-300 hover:!bg-white/10 hover:!text-white" />
           {user ? <SystemButton /> : <Link to="/contact" className="btn-primary btn-sm hidden sm:inline-flex">Register your company</Link>}
           <button type="button" onClick={() => setOpenAt(open ? null : pathname)} aria-expanded={open} aria-label="Menu" className="rounded-lg p-2 lg:hidden">{open ? <X size={22} /> : <Menu size={22} />}</button>

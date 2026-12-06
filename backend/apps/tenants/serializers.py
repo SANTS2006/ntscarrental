@@ -122,13 +122,18 @@ class TenantSiteSerializer(serializers.ModelSerializer):
 class PublicTenantSerializer(serializers.ModelSerializer):
     site = serializers.SerializerMethodField()
     logo = serializers.SerializerMethodField()
+    icon = serializers.SerializerMethodField()
 
     def get_logo(self, obj):
         return storage.public_url(obj.logo)
 
+    def get_icon(self, obj):
+        # The home-screen icon: the company's logo, or its first letter on its colour. Never the platform's.
+        return storage.icon_url(obj.logo, 180) or f"/api/v1/public/tenants/{obj.slug}/icon-180.png"
+
     class Meta:
         model = Tenant
-        fields = ["name", "slug", "logo", "primary_color", "secondary_color", "country", "address",
+        fields = ["name", "slug", "logo", "icon", "primary_color", "secondary_color", "country", "address",
                   "contact_email", "contact_phone", "site"]
 
     def get_site(self, obj):

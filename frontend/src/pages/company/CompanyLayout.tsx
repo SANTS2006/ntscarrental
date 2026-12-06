@@ -5,15 +5,18 @@ import { api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { useUnreadMessages } from '../../lib/contactMessages'
 import { useUnreadFeedback } from '../../lib/siteFeedback'
+import { useCompanyBrand } from '../../lib/site'
+import { signInPath } from '../../lib/auth'
 import { AppShell, type NavGroup } from '../../ui/shell'
 
 export function CompanyLayout() {
   const { user } = useAuth()
   const { pathname } = useLocation()
+  useCompanyBrand(user?.tenant_slug)
   const site = useQuery({ queryKey: ['public-tenant', user?.tenant_slug], enabled: !!user?.tenant_slug, retry: false, queryFn: () => api<{ name: string }>(`/public/tenants/${user?.tenant_slug}/`) })
   const unread = useUnreadMessages(user?.role === 'company_admin' && !user.must_change_password)
   const unreadFeedback = useUnreadFeedback(user?.role === 'company_admin' && !user.must_change_password)
-  if (!user) return <Navigate to="/login" replace />
+  if (!user) return <Navigate to={signInPath()} replace />
   if (user.must_change_password) return <Navigate to="/change-password" replace />
   if (['customer', 'platform_admin'].includes(user.role)) return <Navigate to="/" replace />
   // These only decide what is shown. The server checks every permission on every request.

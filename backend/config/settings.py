@@ -293,6 +293,7 @@ if FRONTEND_DIST.is_dir():
     WHITENOISE_ROOT = FRONTEND_DIST
     # Built file names contain a hash of their contents, so they can be cached for good.
     WHITENOISE_IMMUTABLE_FILE_TEST = r"^/assets/"
+    WHITENOISE_MIMETYPES = {".webmanifest": "application/manifest+json"}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # --- Logging (never log secrets/passwords) ---

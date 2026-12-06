@@ -25,7 +25,7 @@ interface AuthState {
   user: User | null
   /** `company` says which account is meant when one email has several. */
   login: (email: string, password: string, company?: string, otp?: string) => Promise<User>
-  google: (idToken: string, acceptTerms: boolean) => Promise<User>
+  google: (idToken: string, acceptTerms: boolean, otp?: string) => Promise<User>
   /** Rejects, leaving the person signed in, when the server could not end the session. */
   logout: () => Promise<void>
   /** Shows the signing-out screen until `work` has finished. */
@@ -38,6 +38,13 @@ interface AuthState {
 const AuthContext = createContext<AuthState | null>(null)
 
 /** The website a person belongs to: their company's, or the main one for the platform administrator. */
+const LAST_COMPANY = 'last-company'
+/** Where a signed-out person goes to sign in again: their own company's page, never another company's or the platform's. */
+export const signInPath = () => {
+  const slug = localStorage.getItem(LAST_COMPANY)
+  return slug && /^[-\w]+$/.test(slug) ? `/rentals/${slug}/login` : '/login'
+}
+
 export const websiteOf = (user: User | null) => (user?.tenant_slug ? `/rentals/${user.tenant_slug}` : '/')
 
 /** Load `path` afresh once the session has ended, so nothing from it stays in memory. Never resolves: the page is
@@ -86,6 +93,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [staffId, roleNow, queries])
 
+  useEffect(() => {
+    if (!user) return
+    if (user.tenant_slug) localStorage.setItem(LAST_COMPANY, user.tenant_slug)
+    else localStorage.removeItem(LAST_COMPANY)
+  }, [user])
+
   const start = (s: Session) => {
     setAccessToken(s.access)
     setUser(s.user)
@@ -105,8 +118,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     login: async (email, password, company, otp) =>
       start(await api<Session>('/auth/login/', { method: 'POST', headers: company ? { ...COOKIE_SESSION, 'X-Tenant-Slug': company } : COOKIE_SESSION, json: { email, password, otp } })),
-    google: async (id_token, accept_terms) =>
-      start(await api<Session>('/auth/google/', { method: 'POST', headers: COOKIE_SESSION, json: { id_token, accept_terms } })),
+    google: async (id_token, accept_terms, otp) =>
+      start(await api<Session>('/auth/google/', { method: 'POST', headers: COOKIE_SESSION, json: { id_token, accept_terms, otp } })),
     refreshUser: async () => {
       const me = await api<User>('/auth/me/')
       setUser(me)

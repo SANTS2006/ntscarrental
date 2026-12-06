@@ -15,7 +15,7 @@ from apps.core import storage
 from apps.core.email import send_templated
 from apps.core.throttling import SensitiveWriteThrottle
 
-from . import cookie_session, roles, services
+from . import cookie_session, roles, services, totp
 from .lookup import account_for, accounts_for, email_taken
 from .models import EmailCode, Role, User
 from .serializers import (ChangePasswordSerializer, CodeSerializer, EmailSerializer, LoginSerializer,
@@ -175,7 +175,11 @@ class PasswordResetConfirmView(PublicView):
 
 
 class GoogleAuthView(PublicView):
-    """Google sign-in/registration. Customers only; same verification and tenant rules as password login."""
+    """Google sign-in for everyone with an account, and registration for customers of a company.
+
+    Google only proves who owns the email address. Everything else is as for a password: the same company rules,
+    the same lockout, and the authenticator-app code where two-step sign-in is on. Staff and administrators are
+    never created from here, only recognised."""
 
     throttle_scope = "login"
 
@@ -203,10 +207,21 @@ class GoogleAuthView(PublicView):
                 record_terms=request.data.get("accept_terms") is True,
             )
         else:
-            if user.role != Role.CUSTOMER or not user.is_active or (user.google_sub and user.google_sub != sub):
+            if not user.is_active or (user.google_sub and user.google_sub != sub) or services.is_locked_out(email):
                 return error("invalid_google_token", "Google sign-in failed.", status.HTTP_401_UNAUTHORIZED)
-            if (tenant and user.tenant_id != tenant.id) or not user.tenant.is_live:
+            if (tenant and user.tenant_id != tenant.id) or (user.tenant and not user.tenant.is_live):
                 return error("invalid_google_token", "Google sign-in failed.", status.HTTP_401_UNAUTHORIZED)
+            if totp.enabled(user):  # a Google sign-in must not skip the second step
+                code = str(request.data.get("otp") or "").strip()
+                if not code:
+                    return error("two_factor_required", "Enter the code from your authenticator app.",
+                                 status.HTTP_401_UNAUTHORIZED)
+                if not totp.verify(user, code):
+                    services.register_failed_login(email)
+                    audit.record("auth.login_failed", request=request, resource_type="User", metadata={"email": email})
+                    return error("two_factor_required",
+                                 "That code is not correct or was already used. Wait for your app's next code and try again.",
+                                 status.HTTP_401_UNAUTHORIZED)
             if not user.google_sub or not user.is_email_verified:
                 User.objects.filter(pk=user.pk).update(google_sub=sub, is_email_verified=True)
                 user.refresh_from_db()

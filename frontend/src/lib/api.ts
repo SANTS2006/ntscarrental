@@ -1,3 +1,4 @@
+import { markBusy } from './busy'
 // Single API client. All persistent data goes through the Django /api/v1/ backend.
 // The access token is held in memory only. The refresh token is an httpOnly cookie that scripts cannot read:
 // it restores the session after a page reload and renews the access token when it expires.
@@ -66,6 +67,15 @@ async function sendRenewing(path: string, init: RequestInit & { json?: unknown }
 }
 
 export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const done = init.method && init.method !== 'GET' ? markBusy() : () => undefined
+  try {
+    return await request<T>(path, init)
+  } finally {
+    done()
+  }
+}
+
+async function request<T>(path: string, init: RequestInit & { json?: unknown }): Promise<T> {
   const res = await sendRenewing(path, init)
   if (res.status === 204) return undefined as T
   const data = await res.json().catch(() => null)
