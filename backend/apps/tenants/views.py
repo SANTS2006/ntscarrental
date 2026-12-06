@@ -8,7 +8,8 @@ from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from django.conf import settings
 from django.core.cache import cache
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.parsers import MultiPartParser
@@ -291,12 +292,25 @@ class CompanySiteView(APIView):
 def sitemap_xml(request):
     """Only public, indexable pages of live companies. Dashboards are never listed."""
     base = settings.FRONTEND_BASE_URL.rstrip("/")
-    paths = ["/", "/features", "/how-it-works", "/pricing", "/faq", "/contact", "/about", "/legal/terms", "/legal/privacy"]
+    paths = ["/", "/features", "/how-it-works", "/pricing", "/faq", "/feedback", "/contact", "/about", "/legal/terms", "/legal/privacy"]
     for slug in Tenant.objects.filter(status__in=Tenant.LIVE_STATUSES).values_list("slug", flat=True):
         paths += [f"/rentals/{slug}", f"/rentals/{slug}/vehicles", f"/rentals/{slug}/about",
-                  f"/rentals/{slug}/faq", f"/rentals/{slug}/contact",
+                  f"/rentals/{slug}/faq", f"/rentals/{slug}/contact", f"/rentals/{slug}/feedback",
                   f"/rentals/{slug}/services", f"/rentals/{slug}/events"]
     body = "".join(f"<url><loc>{base}{p}</loc></url>" for p in paths)
     xml = ('<?xml version="1.0" encoding="UTF-8"?>'
            f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>')
     return HttpResponse(xml, content_type="application/xml")
+
+
+def tenant_manifest(request, slug):
+    """What a browser needs to install a company's website as an app: its name, colour, logo and start page."""
+    tenant = get_object_or_404(Tenant, slug=slug, status__in=Tenant.LIVE_STATUSES)
+    icons = [{"src": storage.icon_url(tenant.logo, n), "sizes": f"{n}x{n}", "type": "image/png"} for n in (192, 512)]
+    if not icons[0]["src"]:
+        icons = [{"src": f"/icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png"} for n in (192, 512)]
+    data = {"id": f"/rentals/{tenant.slug}", "name": tenant.name, "short_name": tenant.name[:12],
+            "description": f"Rent a car from {tenant.name}.", "start_url": f"/rentals/{tenant.slug}", "scope": "/",
+            "display": "standalone", "lang": "en", "background_color": "#ffffff", "theme_color": tenant.primary_color,
+            "icons": icons}
+    return JsonResponse(data, content_type="application/manifest+json")

@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, Mail, MapPin, Menu, MessageCircle, Phone, Search, UserCog, X } from 'lucide-react'
@@ -10,6 +10,9 @@ import { ThemeToggle } from '../../ui/ThemeToggle'
 import { UserMenu } from '../../ui/UserMenu'
 import { Car3D } from '../../ui/Car3D'
 import { ContactForm } from '../../ui/ContactForm'
+import { FeedbackForm } from '../../ui/FeedbackForm'
+import { InstallApp } from '../../ui/InstallApp'
+import { WhatsAppButton, waDigits, whatsappUrl } from '../../ui/WhatsApp'
 import { Reveal } from '../../ui/Reveal'
 import { inkOn, systemPath } from '../../ui/format'
 import { SystemButton } from '../../ui/SystemButton'
@@ -35,15 +38,25 @@ export function TenantLayout() {
   const { pathname } = useLocation()
   const [openAt, setOpenAt] = useState<string | null>(null)
   const open = openAt === pathname
+  const colour = q.data?.primary_color
+  useEffect(() => {
+    // Installing from a company's website installs that company: its name, colour and logo, not the platform's.
+    if (!slug || !q.data) return
+    const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')
+    const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    const [was, wasTheme] = [manifest?.href, theme?.content]
+    if (manifest) manifest.href = `/api/v1/public/tenants/${slug}/manifest.webmanifest`
+    if (theme && colour) theme.content = colour
+    return () => { if (manifest && was) manifest.href = was; if (theme && wasTheme) theme.content = wasTheme }
+  }, [slug, q.data, colour])
   if (q.isLoading) return <div className="wrap py-16"><Loader variant="page" /></div>
   if (q.isError || !q.data) {
     return <main className="grid min-h-screen place-items-center"><Seo title="Company not found" noindex /><Empty title="This company website is not available." action={<Link to="/" className="btn-primary">Go to the platform</Link>} /></main>
   }
   const t = q.data
   const base = `/rentals/${t.slug}`
-  const wa = (t.site.whatsapp_number || '').replace(/\D/g, '')
   const style = { '--accent': t.primary_color, '--accent-ink': inkOn(t.primary_color), '--brand2': t.secondary_color } as CSSProperties
-  const links: [string, string][] = [['', 'Home'], ['/vehicles', 'Vehicles'], ['/services', 'Services'], ['/events', 'Events'], ['/about', 'About'], ['/faq', 'FAQ'], ['/contact', 'Contact']]
+  const links: [string, string][] = [['', 'Home'], ['/vehicles', 'Vehicles'], ['/services', 'Services'], ['/events', 'Events'], ['/about', 'About'], ['/faq', 'FAQ'], ['/feedback', 'Feedback'], ['/contact', 'Contact']]
   const link = ({ isActive }: { isActive: boolean }) =>
     `border-b-2 py-1 text-sm font-medium transition ${isActive ? 'border-[var(--accent)] text-strong' : 'border-transparent text-muted hover:text-strong'}`
   const customer = user?.role === 'customer'
@@ -101,19 +114,16 @@ export function TenantLayout() {
           </div>
           <div>
             <p className="eyebrow mb-3 !text-slate-500">Visit</p>
-            <ul className="space-y-2">{links.slice(1).map(([to, label]) => <li key={label}><Link className="hover:text-white" to={base + to}>{label}</Link></li>)}</ul>
+            <ul className="space-y-2">{links.map(([to, label]) => <li key={label}><Link className="hover:text-white" to={base + to}>{label}</Link></li>)}</ul>
           </div>
           <div>
             <p className="eyebrow mb-3 !text-slate-500">Policies</p>
             <ul className="space-y-2">{POLICIES.map(([k, title]) => <li key={k}><Link className="hover:text-white" to={`${base}/policies/${k}`}>{title}</Link></li>)}</ul>
           </div>
         </div>
-        <p className="wrap border-t border-white/10 py-5 text-xs">© {new Date().getFullYear()} {t.name}</p>
+        <div className="wrap flex flex-wrap items-center justify-between gap-3 border-t border-white/10 py-5 text-xs"><p>© {new Date().getFullYear()} {t.name}</p><InstallApp className="btn-secondary btn-sm !text-xs" /></div>
       </footer>
-      {wa && (
-        <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp"
-           className="fixed bottom-5 right-5 z-30 grid size-14 place-items-center rounded-full bg-emerald-500 text-white shadow-lift transition hover:scale-105"><MessageCircle /></a>
-      )}
+      <WhatsAppButton number={t.site.whatsapp_number} text={`Hello ${t.name}, I would like to ask about renting a car.`} />
     </div>
   )
 }
@@ -245,11 +255,11 @@ export function TenantFaq() {
 }
 
 export function ContactCards({ t }: { t: TenantSiteData }) {
-  const wa = (t.site.whatsapp_number || '').replace(/\D/g, '')
+  const wa = waDigits(t.site.whatsapp_number)
   const cards = [
     t.contact_phone && { icon: Phone, label: 'Phone', value: t.contact_phone, href: `tel:${t.contact_phone}` },
     t.contact_email && { icon: Mail, label: 'Email', value: t.contact_email, href: `mailto:${t.contact_email}` },
-    wa && { icon: MessageCircle, label: 'WhatsApp', value: t.site.whatsapp_number, href: `https://wa.me/${wa}` },
+    wa && { icon: MessageCircle, label: 'WhatsApp', value: t.site.whatsapp_number, href: whatsappUrl(t.site.whatsapp_number, `Hello ${t.name}, I would like to ask about renting a car.`) },
     t.address && { icon: MapPin, label: 'Address', value: t.address, href: '' },
   ].filter(Boolean) as { icon: typeof Phone; label: string; value: string; href: string }[]
   if (!cards.length) return <Empty title="Contact details have not been published yet" />
@@ -267,6 +277,17 @@ export function ContactCards({ t }: { t: TenantSiteData }) {
   )
 }
 
+export function TenantFeedback() {
+  const t = useT()
+  return (
+    <>
+      <Seo title={`Feedback | ${t.name}`} path={`/rentals/${t.slug}/feedback`} />
+      <PageBand eyebrow="Feedback" title="Tell us what you think" intro={`Let ${t.name} know how we are doing.`} />
+      <Wrap><FeedbackForm key={t.slug} to={`/public/tenants/${t.slug}/feedback/`} recipient={t.name} privacyPath={`/rentals/${t.slug}/policies/privacy`} /></Wrap>
+    </>
+  )
+}
+
 export function TenantContact() {
   const t = useT()
   return (
@@ -276,7 +297,7 @@ export function TenantContact() {
       <Wrap>
         <div className="space-y-10">
           {(t.contact_phone || t.contact_email || t.site.whatsapp_number || t.address) && <ContactCards t={t} />}
-          <ContactForm key={t.slug} to={`/public/tenants/${t.slug}/contact/`} recipient={t.name} />
+          <ContactForm key={t.slug} to={`/public/tenants/${t.slug}/contact/`} recipient={t.name} privacyPath={`/rentals/${t.slug}/policies/privacy`} />
         </div>
       </Wrap>
     </>

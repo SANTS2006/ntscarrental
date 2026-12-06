@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -85,6 +86,8 @@ export function NotificationBell({ allPath }: { allPath?: string }) {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [latest, setLatest] = useState('')
+  const [place, setPlace] = useState<{ top: number; right: number; narrow: boolean }>({ top: 64, right: 12, narrow: true })
+  const button = useRef<HTMLButtonElement>(null)
   const { visit, readAll, refresh } = useVisitNote()
   const unread = useQuery({ queryKey: ['notes-unread'], refetchInterval: 60_000, queryFn: () => api<{ unread: number }>('/notifications/unread-count/') })
   const list = useQuery({ queryKey: ['notes'], enabled: open, queryFn: () => api<{ results: Note[] }>('/notifications/') })
@@ -100,19 +103,26 @@ export function NotificationBell({ allPath }: { allPath?: string }) {
     document.addEventListener('keydown', close)
     return () => document.removeEventListener('keydown', close)
   }, [open])
+  const toggle = () => {
+    // Placed from where the bell actually is, so a header that blurs or moves never shifts the panel off screen.
+    const r = button.current?.getBoundingClientRect()
+    if (r) setPlace({ top: Math.round(r.bottom) + 8, right: Math.max(12, Math.round(window.innerWidth - r.right)), narrow: window.innerWidth < 640 })
+    setOpen(!open)
+  }
   const count = unread.data?.unread ?? 0
   const target = allPath ?? (window.location.pathname.startsWith('/company') ? '/company/notifications' : undefined)
   return (
     <div className="relative shrink-0">
-      <button type="button" aria-label={`Notifications, ${count} unread`} aria-expanded={open} onClick={() => setOpen(!open)} className="icon-btn">
+      <button ref={button} type="button" aria-label={`Notifications, ${count} unread`} aria-expanded={open} onClick={toggle} className="icon-btn">
         <Bell size={19} />
         {count > 0 && <span className="tabular absolute right-0 top-0 min-w-4.5 rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-4.5 text-white">{count > 99 ? '99+' : count}</span>}
       </button>
-      {latest && !open && <p role="status" className="rise fixed left-4 right-4 top-20 z-40 mx-auto max-w-sm rounded-xl bg-ink-900 p-3 text-sm text-white shadow-lift sm:left-auto sm:right-5 sm:mx-0">{latest}</p>}
-      {open && (
+      {latest && !open && createPortal(<p role="status" className="rise fixed left-4 right-4 top-20 z-40 mx-auto max-w-sm rounded-xl bg-ink-900 p-3 text-sm text-white shadow-lift sm:left-auto sm:right-5 sm:mx-0">{latest}</p>, document.body)}
+      {open && createPortal(
         <>
-          <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} aria-hidden="true" />
-          <div className="card fixed inset-x-3 top-16 z-30 max-h-[70dvh] overflow-y-auto text-left text-body !shadow-lift sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96">
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden="true" />
+          <div role="dialog" aria-label="Notifications" className="card fixed z-50 overflow-y-auto text-left text-body !shadow-lift"
+               style={{ top: place.top, maxHeight: `calc(100dvh - ${place.top}px - 12px)`, ...(place.narrow ? { left: 12, right: 12 } : { right: place.right, width: 384 }) }}>
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
               <p className="text-sm font-semibold">Notifications</p>
               <button type="button" onClick={() => readAll.mutate()} className="link text-xs">Mark all read</button>
@@ -120,7 +130,8 @@ export function NotificationBell({ allPath }: { allPath?: string }) {
             <NoteList notes={list.data?.results} onOpen={(n) => { setOpen(false); visit(n) }} />
             {target && <button type="button" onClick={() => { setOpen(false); navigate(target) }} className="link w-full border-t border-line py-2.5 text-center text-sm">See all and set preferences</button>}
           </div>
-        </>
+        </>,
+        document.body,
       )}
     </div>
   )

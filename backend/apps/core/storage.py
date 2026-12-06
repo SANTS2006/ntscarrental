@@ -194,5 +194,13 @@ def public_url(public_id: str) -> str:
 avatar_url = public_url
 
 
+def icon_url(public_id: str, size: int) -> str:
+    """A square PNG of a public image, padded not cropped, for an installed app's icon. "" when there is none."""
+    if not (public_id and settings.CLOUDINARY_CLOUD_NAME):
+        return ""
+    return cloudinary.utils.cloudinary_url(public_id, cloud_name=settings.CLOUDINARY_CLOUD_NAME, secure=True,
+                                           width=size, height=size, crop="pad", background="white", format="png")[0]
+
+
 def belongs_to_tenant(public_id: str, tenant) -> bool:
     return public_id.startswith(f"rental/{tenant.pk}/")

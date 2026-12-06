@@ -88,6 +88,13 @@ The main website shows no sign-in link: five quick clicks on the same empty spac
   ended the session
 - Signing out returns you to your company's website (the main website for the platform administrator), and every
   sign-in and account form has a button to that website
+- Website feedback: visitors rate and comment on the main website or a company website. The platform administrator
+  reads all of it (Feedback page); a company administrator reads their own company's
+- WhatsApp chat button and contact card on the main website and on each company website (set the number under
+  Settings / Website settings), with the first message already written
+- Installable as an app (PWA) with an offline page; a company's website installs under the company's own name,
+  colour and logo. Search engines get server-written titles, descriptions, a sitemap and structured data
+- Emails carry the sender's own name, logo, colour and contact details: the platform's, or the company's
 - A 3D car on the public and sign-in pages (plain WebGL) and animations that respect the reduced-motion setting
 
 ## Run it on your computer

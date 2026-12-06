@@ -25,6 +25,7 @@ const VerifyEmailPage = page(() => import('./pages/auth/AuthPages'), 'VerifyEmai
 const AboutPage = page(() => import('./pages/central/CentralSite'), 'AboutPage')
 const CentralLayout = page(() => import('./pages/central/CentralSite'), 'CentralLayout')
 const ContactPage = page(() => import('./pages/central/CentralSite'), 'ContactPage')
+const FeedbackPage = page(() => import('./pages/central/CentralSite'), 'FeedbackPage')
 const FaqPage = page(() => import('./pages/central/CentralSite'), 'FaqPage')
 const FeaturesPage = page(() => import('./pages/central/CentralSite'), 'FeaturesPage')
 const HomePage = page(() => import('./pages/central/CentralSite'), 'HomePage')
@@ -35,6 +36,7 @@ const PricingPage = page(() => import('./pages/central/CentralSite'), 'PricingPa
 // Company websites
 const TenantAbout = page(() => import('./pages/tenant/TenantSite'), 'TenantAbout')
 const TenantContact = page(() => import('./pages/tenant/TenantSite'), 'TenantContact')
+const TenantFeedback = page(() => import('./pages/tenant/TenantSite'), 'TenantFeedback')
 const TenantFaq = page(() => import('./pages/tenant/TenantSite'), 'TenantFaq')
 const TenantHome = page(() => import('./pages/tenant/TenantSite'), 'TenantHome')
 const TenantLayout = page(() => import('./pages/tenant/TenantSite'), 'TenantLayout')
@@ -84,6 +86,7 @@ const CompanySiteSettings = page(() => import('./pages/company/CompanySiteSettin
 const ConsoleNotifications = page(() => import('./pages/shared/StaffPages'), 'ConsoleNotifications')
 const ConsoleAccount = page(() => import('./pages/shared/StaffPages'), 'ConsoleAccount')
 const ContactMessagesPage = page(() => import('./pages/shared/ContactMessages'), 'ContactMessagesPage')
+const FeedbackInboxPage = page(() => import('./pages/shared/FeedbackInbox'), 'FeedbackInboxPage')
 const AuditLogPage = page(() => import('./pages/shared/AuditLogPage'), 'AuditLogPage')
 const CompanySupportPage = page(() => import('./pages/company/FeedbackPages'), 'CompanySupportPage')
 const CompanyReviewsPage = page(() => import('./pages/company/FeedbackPages'), 'CompanyReviewsPage')
@@ -120,6 +123,7 @@ export default function App() {
                     <Route path="faq" element={<FaqPage />} />
                     <Route path="about" element={<AboutPage />} />
                     <Route path="contact" element={<ContactPage />} />
+                    <Route path="feedback" element={<FeedbackPage />} />
                     <Route path="legal/:doc" element={<LegalPage />} />
                   </Route>
 
@@ -135,6 +139,7 @@ export default function App() {
                     <Route path="companies" element={<CompaniesPage />} />
                     <Route path="plans" element={<PlansPage />} />
                     <Route path="messages" element={<ContactMessagesPage />} />
+                    <Route path="feedback" element={<FeedbackInboxPage />} />
                     <Route path="settings" element={<PlatformSettingsPage />} />
                     <Route path="backups" element={<BackupsPage />} />
                     <Route path="billing" element={<InvoicesPage />} />
@@ -170,6 +175,7 @@ export default function App() {
                     <Route path="audit" element={<AuditLogPage />} />
                     <Route path="site" element={<CompanySiteSettings />} />
                     <Route path="messages" element={<ContactMessagesPage />} />
+                    <Route path="feedback" element={<FeedbackInboxPage />} />
                     <Route path="notifications" element={<ConsoleNotifications />} />
                     <Route path="account" element={<ConsoleAccount />} />
                   </Route>
@@ -197,6 +203,7 @@ export default function App() {
                     <Route path="services" element={<TenantServices />} />
                     <Route path="events" element={<TenantEvents />} />
                     <Route path="contact" element={<TenantContact />} />
+                    <Route path="feedback" element={<TenantFeedback />} />
                     <Route path="policies/:key" element={<TenantPolicy />} />
                   </Route>
                   <Route path="/rentals/:slug/login" element={<LoginPage />} />

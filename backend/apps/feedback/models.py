@@ -1,7 +1,7 @@
 """What customers tell a rental company: reviews of completed rentals, and support tickets."""
 from django.db import models
 
-from apps.core.models import TenantScopedModel
+from apps.core.models import TenantScopedModel, TimeStampedModel, UUIDModel
 
 
 class Review(TenantScopedModel):
@@ -46,3 +46,23 @@ class TicketMessage(TenantScopedModel):
 
     class Meta:
         ordering = ["created_at"]
+
+
+class SiteFeedback(UUIDModel, TimeStampedModel):
+    """What a visitor tells us about a website. No tenant means the main platform website.
+
+    Feedback about a company's website is seen by that company's administrators and by the platform administrator.
+    """
+
+    tenant = models.ForeignKey("tenants.Tenant", null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    name = models.CharField(max_length=150, blank=True)
+    email = models.EmailField(blank=True)
+    rating = models.PositiveSmallIntegerField()
+    message = models.TextField(max_length=2000)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["tenant", "read_at", "-created_at"])]
+        constraints = [models.CheckConstraint(condition=models.Q(rating__gte=1, rating__lte=5),
+                                              name="site_feedback_rating_range")]

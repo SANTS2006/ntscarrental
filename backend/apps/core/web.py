@@ -27,6 +27,7 @@ CENTRAL = {
     "how-it-works": ("How it works", "How a rental company gets its own booking website and starts renting."),
     "pricing": ("Pricing", "Plans for car rental companies of every size."),
     "faq": ("Frequently asked questions", "Answers about using NTSCARRENTAL for a car rental business."),
+    "feedback": ("Feedback", "Tell NTSCARRENTAL what you think of the platform."),
     "about": ("About us", SUMMARY),
     "contact": ("Contact us", "Send NTSCARRENTAL a message about registering your car rental company."),
     "legal/terms": ("Terms of Use", "The terms for using NTSCARRENTAL."),
@@ -43,6 +44,7 @@ TENANT_PAGES = {
     "faq": ("Frequently asked questions", "Questions about renting from {name}."),
     "services": ("Services", "Services offered by {name}."),
     "events": ("Event and group hire", "Ask {name} about vehicles for events and groups."),
+    "feedback": ("Feedback", "Tell {name} what you think of their service."),
     "contact": ("Contact us", "Contact {name} about renting a car."),
 }
 

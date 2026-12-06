@@ -82,7 +82,7 @@ services:
 
       # --- Online payments (Monime) ---
       # Optional, add later under Environment: until then online payments are switched off.
-      # - key: MONIME_API_KEY
+      # - key: MONIME_ACCESS_TOKEN
       #   sync: false
       # - key: MONIME_SPACE_ID
       #   sync: false

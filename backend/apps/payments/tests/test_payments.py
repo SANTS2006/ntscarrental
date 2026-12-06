@@ -43,7 +43,7 @@ class FakeMonime:
 
 @pytest.fixture
 def monime(settings, monkeypatch, outbox):
-    settings.MONIME_API_KEY, settings.MONIME_SPACE_ID = "mon_test_key", "space-1"
+    settings.MONIME_ACCESS_TOKEN, settings.MONIME_SPACE_ID = "mon_test_key", "space-1"
     settings.MONIME_WEBHOOK_SECRET, settings.MONIME_AMOUNT_UNIT = SECRET, "minor"
     fake = FakeMonime()
     monkeypatch.setattr(gateway, "create_checkout_session", fake.create)
@@ -99,7 +99,7 @@ def test_signature_rules(settings):
 def test_gateway_not_configured_or_unit_unset_refuses_cleanly(c, settings, outbox):
     res = reserve(c)
     assert pay_online(c, res).status_code == 503  # nothing configured
-    settings.MONIME_API_KEY, settings.MONIME_SPACE_ID = "k", "s"
+    settings.MONIME_ACCESS_TOKEN, settings.MONIME_SPACE_ID = "k", "s"
     assert pay_online(c, res).status_code == 503  # amount unit unknown: refuse rather than guess
     assert not Payment.objects.exists()
 

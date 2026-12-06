@@ -1,9 +1,10 @@
 import { Navigate, useLocation } from 'react-router-dom'
-import { BarChart3, Building2, CalendarDays, Car, ClipboardCheck, CreditCard, Globe, Inbox, KeyRound, LayoutDashboard, QrCode, RotateCcw, Settings, ShieldAlert, Tag, UserCog, Users, Wallet, Wrench, BadgeDollarSign, Bell, Mail, History, ReceiptText, LifeBuoy, Star } from 'lucide-react'
+import { BarChart3, Building2, CalendarDays, Car, ClipboardCheck, CreditCard, Globe, Inbox, KeyRound, LayoutDashboard, QrCode, RotateCcw, Settings, ShieldAlert, Tag, UserCog, Users, Wallet, Wrench, BadgeDollarSign, Bell, Mail, History, ReceiptText, LifeBuoy, Star, ThumbsUp } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { useUnreadMessages } from '../../lib/contactMessages'
+import { useUnreadFeedback } from '../../lib/siteFeedback'
 import { AppShell, type NavGroup } from '../../ui/shell'
 
 export function CompanyLayout() {
@@ -11,6 +12,7 @@ export function CompanyLayout() {
   const { pathname } = useLocation()
   const site = useQuery({ queryKey: ['public-tenant', user?.tenant_slug], enabled: !!user?.tenant_slug, retry: false, queryFn: () => api<{ name: string }>(`/public/tenants/${user?.tenant_slug}/`) })
   const unread = useUnreadMessages(user?.role === 'company_admin' && !user.must_change_password)
+  const unreadFeedback = useUnreadFeedback(user?.role === 'company_admin' && !user.must_change_password)
   if (!user) return <Navigate to="/login" replace />
   if (user.must_change_password) return <Navigate to="/change-password" replace />
   if (['customer', 'platform_admin'].includes(user.role)) return <Navigate to="/" replace />
@@ -52,6 +54,7 @@ export function CompanyLayout() {
       { to: '/company/settings', label: 'Rental settings', icon: icon(Settings), show: user.role === 'company_admin' },
       { to: '/company/site', label: 'Website settings', icon: icon(Globe), show: user.role === 'company_admin' },
       { to: '/company/messages', label: 'Messages', icon: icon(Mail), show: user.role === 'company_admin', count: unread },
+      { to: '/company/feedback', label: 'Website feedback', icon: icon(ThumbsUp), show: user.role === 'company_admin', count: unreadFeedback },
       { to: '/company/billing', label: 'Plan and billing', icon: icon(ReceiptText), show: user.role === 'company_admin' },
       { to: '/company/audit', label: 'Audit log', icon: icon(History), show: user.role === 'company_admin' },
       { to: '/company/notifications', label: 'Notifications', icon: icon(Bell) },

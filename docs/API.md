@@ -98,6 +98,6 @@ then `{"type":"notification","data":...}`. Reconnect with a fresh token when clo
 | Upkeep | `maintenance`, `maintenance-types`, `expenses`, `fleet-documents` |
 | Insight | `dashboard`, `reports`, `reports/{key}` (`from, to, group, branch, allocate, export=csv|pdf`), `report-schedules` |
 | Payroll | `payroll/structures, employees, runs, items/{id}/*, me` |
-| Enquiries | `services`, `event-requests`, `catalogue-links`, `contact-messages` (+ `read, unread`) |
+| Enquiries | `services`, `event-requests`, `catalogue-links`, `contact-messages` (+ `read, unread`), `site-feedback` (+ `read, unread`; `?site=platform|companies`), public `POST feedback/` and `tenants/{slug}/feedback/` |
 | Notices | `notifications` (+ `unread-count, read-all, preferences`) |
 | Public | `public/platform, plans, contact, tenants/{slug}/*, catalogue/{token}` |

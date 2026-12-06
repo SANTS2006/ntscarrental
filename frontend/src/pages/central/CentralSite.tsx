@@ -5,6 +5,9 @@ import { Seo, usePlatformPublic, usePublicPlans, useSecretClicks } from '../../l
 import { Mark } from '../../ui/art'
 import { Car3D } from '../../ui/Car3D'
 import { ContactForm } from '../../ui/ContactForm'
+import { FeedbackForm } from '../../ui/FeedbackForm'
+import { InstallApp } from '../../ui/InstallApp'
+import { WhatsAppButton, waDigits, whatsappUrl } from '../../ui/WhatsApp'
 import { Reveal } from '../../ui/Reveal'
 import { ThemeToggle } from '../../ui/ThemeToggle'
 import { SystemButton } from '../../ui/SystemButton'
@@ -16,7 +19,7 @@ import { Alert, Empty } from '../../ui/kit'
 import { Loader } from '../../ui/Loader'
 
 const nav = [
-  ['/features', 'Features'], ['/how-it-works', 'How it works'], ['/pricing', 'Pricing'], ['/faq', 'FAQ'], ['/contact', 'Contact'],
+  ['/', 'Home'], ['/features', 'Features'], ['/how-it-works', 'How it works'], ['/pricing', 'Pricing'], ['/faq', 'FAQ'], ['/feedback', 'Feedback'], ['/contact', 'Contact'],
 ] as const
 
 const LEGAL: readonly (readonly [string, string])[] = [
@@ -33,7 +36,6 @@ export function CentralLayout() {
   const [openAt, setOpenAt] = useState<string | null>(null)
   const open = openAt === pathname // navigating closes the menu
   const name = p?.platform_name ?? 'NTSCARRENTAL'
-  const wa = p?.whatsapp_number?.replace(/\D/g, '')
   const link = ({ isActive }: { isActive: boolean }) => `rounded-lg px-3 py-2 text-sm font-medium transition ${isActive ? 'bg-white/10 text-white' : 'text-slate-300 hover:text-white'}`
   return (
     <div className="flex min-h-screen flex-col bg-surface" onClick={secretClick}>
@@ -42,7 +44,7 @@ export function CentralLayout() {
           <Link to="/" className="flex min-w-0 items-center gap-2.5"><Mark className="size-10" /><span className="display truncate text-base">{name}</span></Link>
           <div className="flex-1" />
           <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
-            {nav.map(([to, label]) => <NavLink key={to} to={to} className={link}>{label}</NavLink>)}
+            {nav.map(([to, label]) => <NavLink key={to} end={to === '/'} to={to} className={link}>{label}</NavLink>)}
           </nav>
           <ThemeToggle className="!text-slate-300 hover:!bg-white/10 hover:!text-white" />
           {user ? <SystemButton /> : <Link to="/contact" className="btn-primary btn-sm hidden sm:inline-flex">Register your company</Link>}
@@ -51,7 +53,7 @@ export function CentralLayout() {
         <div className="progress" />
         {open && (
           <nav aria-label="Mobile" className="wrap flex flex-col gap-1 border-t border-white/10 py-3 lg:hidden">
-            {[...nav, ['/about', 'About'] as const].map(([to, label]) => <NavLink key={to} to={to} className={link}>{label}</NavLink>)}
+            {[...nav, ['/about', 'About'] as const].map(([to, label]) => <NavLink key={to} end={to === '/'} to={to} className={link}>{label}</NavLink>)}
           </nav>
         )}
       </header>
@@ -72,12 +74,9 @@ export function CentralLayout() {
             <ul className="space-y-2">{LEGAL.map(([slug, title]) => <li key={slug}><Link className="hover:text-white" to={`/legal/${slug}`}>{title}</Link></li>)}</ul>
           </div>
         </div>
-        <p className="wrap border-t border-white/10 py-5 text-xs">© {new Date().getFullYear()} {name}</p>
+        <div className="wrap flex flex-wrap items-center justify-between gap-3 border-t border-white/10 py-5 text-xs"><p>© {new Date().getFullYear()} {name}</p><InstallApp className="btn-secondary btn-sm !text-xs" /></div>
       </footer>
-      {wa && (
-        <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp"
-           className="fixed bottom-5 right-5 z-30 grid size-14 place-items-center rounded-full bg-emerald-500 text-white shadow-lift transition hover:scale-105"><MessageCircle /></a>
-      )}
+      <WhatsAppButton number={p?.whatsapp_number} text={`Hello ${name}, I would like to know more about your platform.`} />
     </div>
   )
 }
@@ -266,13 +265,25 @@ export function AboutPage() {
   )
 }
 
+export function FeedbackPage() {
+  const { data: p } = usePlatformPublic()
+  const name = p?.platform_name || 'NTSCARRENTAL'
+  return (
+    <>
+      <Seo title={`Feedback | ${name}`} description={`Tell us what you think about ${name}.`} path="/feedback" />
+      <Band eyebrow="Feedback" title="Tell us what you think" intro="Your feedback helps us improve the platform." />
+      <Section><FeedbackForm to="/public/feedback/" recipient={name} privacyPath="/legal/privacy" /></Section>
+    </>
+  )
+}
+
 export function ContactPage() {
   const { data: p } = usePlatformPublic()
-  const wa = p?.whatsapp_number?.replace(/\D/g, '')
+  const wa = waDigits(p?.whatsapp_number)
   const cards = [
     p?.contact_email && { icon: Mail, label: 'Email', value: p.contact_email, href: `mailto:${p.contact_email}` },
     p?.contact_phone && { icon: Phone, label: 'Phone', value: p.contact_phone, href: `tel:${p.contact_phone}` },
-    wa && { icon: MessageCircle, label: 'WhatsApp', value: p?.whatsapp_number, href: `https://wa.me/${wa}` },
+    wa && { icon: MessageCircle, label: 'WhatsApp', value: p?.whatsapp_number, href: whatsappUrl(p!.whatsapp_number, 'Hello, I would like to register my rental company.') },
   ].filter(Boolean) as { icon: typeof Mail; label: string; value: string; href: string }[]
   return (
     <>
@@ -286,7 +297,7 @@ export function ContactPage() {
             </a></li>
           ))}
         </ul>}
-        <ContactForm to="/public/contact/" recipient={p?.platform_name || 'our team'} />
+        <ContactForm to="/public/contact/" recipient={p?.platform_name || 'our team'} privacyPath="/legal/privacy" />
       </Section>
     </>
   )

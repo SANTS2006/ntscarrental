@@ -4,11 +4,12 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate } from 'react-router-dom'
-import { Activity, Building2, CalendarDays, Car, DatabaseBackup, ExternalLink, History, LayoutDashboard, Layers, Mail, Plus, ReceiptText, Settings, ShieldAlert, Users } from 'lucide-react'
+import { Activity, Building2, CalendarDays, Car, DatabaseBackup, ExternalLink, History, LayoutDashboard, Layers, Mail, Plus, ReceiptText, Settings, ShieldAlert, ThumbsUp, Users } from 'lucide-react'
 import { api, errorText } from '../../lib/api'
 import { fetchAll } from '../../lib/paging'
 import { useAuth } from '../../lib/auth'
 import { useUnreadMessages } from '../../lib/contactMessages'
+import { useUnreadFeedback } from '../../lib/siteFeedback'
 import { BarList, ColumnChart, Donut } from '../../ui/charts'
 import { date, money, words } from '../../ui/format'
 import { Alert, Badge, Card, Field, PageHeader, Pager, SearchBox, Select, Stat, StatGrid } from '../../ui/kit'
@@ -39,6 +40,7 @@ interface Plan { id: string; name: string; code: string; billing_period: string;
 export function PlatformLayout() {
   const { user } = useAuth()
   const unread = useUnreadMessages(user?.role === 'platform_admin' && !user.must_change_password)
+  const unreadFeedback = useUnreadFeedback(user?.role === 'platform_admin' && !user.must_change_password)
   if (!user) return <Navigate to="/login" replace />
   if (user.must_change_password) return <Navigate to="/change-password" replace />
   if (user.role !== 'platform_admin') return <Navigate to="/" replace />
@@ -49,6 +51,7 @@ export function PlatformLayout() {
       { to: '/platform/plans', label: 'Plans', icon: <Layers size={17} /> },
       { to: '/platform/billing', label: 'Billing', icon: <ReceiptText size={17} /> },
       { to: '/platform/messages', label: 'Messages', icon: <Mail size={17} />, count: unread },
+      { to: '/platform/feedback', label: 'Feedback', icon: <ThumbsUp size={17} />, count: unreadFeedback },
     ] },
     { title: 'System', items: [
       { to: '/platform/settings', label: 'Settings', icon: <Settings size={17} /> },

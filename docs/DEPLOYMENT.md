@@ -13,7 +13,7 @@ notifications from the same address.
    - Needed: `DATABASE_URL` (Neon **pooled** string), `BREVO_*`, `CLOUDINARY_*`.
    - For backups: `R2_*`, `BACKUP_ENCRYPTION_KEY`, `DIRECT_DATABASE_URL`.
    - Leave `REDIS_URL` empty unless you use it.
-   - Not asked for; add under Environment when you need them: `MONIME_API_KEY`, `MONIME_SPACE_ID`,
+   - Not asked for; add under Environment when you need them: `MONIME_ACCESS_TOKEN`, `MONIME_SPACE_ID`,
      `MONIME_WEBHOOK_SECRET` and `MONIME_AMOUNT_UNIT` (online payments), `RESTORE_DATABASE_URL` (restoring a
      backup) and `GOOGLE_OAUTH_CLIENT_ID` (Google sign-in; in Google Cloud add the site's address as an
      authorised JavaScript origin of that client).

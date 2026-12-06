@@ -25,30 +25,53 @@ def site_url(path: str = "") -> str:
     return f"{settings.FRONTEND_BASE_URL.rstrip('/')}{path}"
 
 
+def _identity(tenant) -> dict:
+    """Who the email is from: a company's own details, or the platform's. Only what has been filled in is used."""
+    from apps.core import storage
+    from apps.tenants.models import PlatformSettings
+
+    if tenant:
+        logo = storage.public_url(tenant.logo) if tenant.logo else ""
+        return {"brand": tenant.name, "color": tenant.primary_color, "logo": logo, "email": tenant.contact_email,
+                "phone": tenant.contact_phone, "address": tenant.address, "home": site_url(f"/rentals/{tenant.slug}")}
+    ps = PlatformSettings.load()
+    return {"brand": ps.platform_name, "color": settings.PLATFORM_BRAND_COLOR, "logo": site_url("/logo-160.webp"),
+            "email": ps.contact_email, "phone": ps.contact_phone, "address": "", "home": site_url("/")}
+
+
 def render_branded(*, heading: str, paragraphs: list[str], tenant=None, code: str = "", link: str = "",
                    link_label: str = "") -> str:
-    """Minimal branded HTML. All dynamic text is escaped."""
-    color = tenant.primary_color if tenant else settings.PLATFORM_BRAND_COLOR
-    brand = tenant.name if tenant else platform_name()
-    body = "".join(f"<p style='margin:0 0 14px'>{escape(p)}</p>" for p in paragraphs)
+    """Branded HTML email. A company's emails carry its own name, logo, colour and contact details; the platform's
+    carry the platform's. All dynamic text is escaped, and the layout uses tables so mail programs show it alike."""
+    who = _identity(tenant)
+    color, brand = escape(who["color"]), escape(who["brand"])
+    body = "".join(f"<p style='margin:0 0 14px;line-height:1.55'>{escape(p)}</p>" for p in paragraphs)
     code_html = (
-        f"<p style='font-size:28px;letter-spacing:6px;font-weight:700;color:{escape(color)}'>{escape(code)}</p>"
+        f"<p style='font-size:28px;letter-spacing:6px;font-weight:700;color:{color};margin:18px 0'>{escape(code)}</p>"
         if code else ""
     )
-    # With nothing specific to open, point at the website the email is about.
-    href = site_url(link or (f"/rentals/{tenant.slug}" if tenant else "/"))
+    href = site_url(link) if link else who["home"]  # with nothing specific to open, the website the email is about
     label = link_label or ("Open" if link else "Visit our website")
     button = (
-        f"<p style='margin:22px 0 8px'><a href='{escape(href)}' style='display:inline-block;background:{escape(color)};"
-        f"color:#fff;padding:11px 22px;border-radius:8px;text-decoration:none;font-weight:700'>{escape(label)}</a></p>"
+        f"<p style='margin:22px 0 8px'><a href='{escape(href)}' style='display:inline-block;background:{color};"
+        f"color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:700'>{escape(label)}</a></p>"
         f"<p style='margin:0;font-size:12px;color:#6b7280;word-break:break-all'>{escape(href)}</p>"
     )
+    logo = (f"<img src='{escape(who['logo'])}' alt='' width='36' height='36' "
+            f"style='vertical-align:middle;border-radius:8px;background:#fff;margin-right:10px'>" if who["logo"] else "")
+    details = "<br>".join(escape(x) for x in (who["address"], who["phone"], who["email"]) if x)
     return (
-        f"<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;border:1px solid #e5e7eb'>"
-        f"<div style='background:{escape(color)};color:#fff;padding:18px 24px;font-size:18px'>{escape(brand)}</div>"
-        f"<div style='padding:24px;color:#111827'><h2 style='margin-top:0'>{escape(heading)}</h2>{body}{code_html}{button}</div>"
-        f"<div style='padding:12px 24px;color:#6b7280;font-size:12px'>Sent by {escape(brand)}. "
-        f"If you did not expect this email you can ignore it.</div></div>"
+        "<table role='presentation' width='100%' cellpadding='0' cellspacing='0' style='background:#f3f4f6;padding:24px 0'>"
+        "<tr><td align='center'>"
+        "<table role='presentation' width='560' cellpadding='0' cellspacing='0' "
+        "style='max-width:100%;background:#fff;border-radius:12px;overflow:hidden;font-family:Arial,sans-serif'>"
+        f"<tr><td style='background:{color};color:#fff;padding:18px 24px;font-size:18px;font-weight:700'>{logo}{brand}</td></tr>"
+        f"<tr><td style='padding:28px 24px;color:#111827;font-size:15px'><h2 style='margin:0 0 16px;font-size:21px'>{escape(heading)}</h2>"
+        f"{body}{code_html}{button}</td></tr>"
+        f"<tr><td style='padding:16px 24px;background:#f9fafb;color:#6b7280;font-size:12px;line-height:1.6;border-top:1px solid #e5e7eb'>"
+        f"<strong style='color:#374151'>{brand}</strong>{'<br>' + details if details else ''}<br>"
+        f"If you did not expect this email you can ignore it.</td></tr>"
+        "</table></td></tr></table>"
     )
 
 

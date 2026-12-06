@@ -86,7 +86,7 @@ def test_only_a_company_administrator_pays_and_sees_only_their_own(w, plan, moni
 
 
 def test_without_monime_nothing_is_billed(w, plan, settings):
-    settings.MONIME_API_KEY = ""
+    settings.MONIME_ACCESS_TOKEN = ""
     r = checkout(w, plan)
     assert r.status_code == 503 and r.data["error"]["code"] == "gateway_unavailable"
     assert not SubscriptionInvoice.objects.exists()

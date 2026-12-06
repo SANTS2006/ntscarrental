@@ -30,7 +30,7 @@ class GatewayError(Exception):
 
 
 def is_configured() -> bool:
-    return bool(settings.MONIME_API_KEY and settings.MONIME_SPACE_ID and settings.MONIME_AMOUNT_UNIT in ("minor", "major"))
+    return bool(settings.MONIME_ACCESS_TOKEN and settings.MONIME_SPACE_ID and settings.MONIME_AMOUNT_UNIT in ("minor", "major"))
 
 
 def to_gateway_value(amount: Decimal) -> int:
@@ -45,7 +45,7 @@ def to_gateway_value(amount: Decimal) -> int:
 
 
 def _headers(idempotency_key: str | None = None) -> dict:
-    h = {"Authorization": f"Bearer {settings.MONIME_API_KEY}", "Monime-Space-Id": settings.MONIME_SPACE_ID,
+    h = {"Authorization": f"Bearer {settings.MONIME_ACCESS_TOKEN}", "Monime-Space-Id": settings.MONIME_SPACE_ID,
          "Content-Type": "application/json", "Monime-Version": settings.MONIME_VERSION}
     if idempotency_key:
         h["Idempotency-Key"] = idempotency_key

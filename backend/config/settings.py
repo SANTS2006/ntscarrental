@@ -181,7 +181,7 @@ CELERY_BEAT_SCHEDULE["reconcile-subscription-payments"] = {
 CELERY_BEAT_SCHEDULE["subscription-renewals"] = {
     "task": "apps.billing.tasks.send_subscription_renewals", "schedule": 86400.0}
 # --- Monime (secrets from env only). MONIME_AMOUNT_UNIT must be set to "minor" or "major" after confirming with Monime ---
-MONIME_API_KEY = env("MONIME_API_KEY", default="")
+MONIME_ACCESS_TOKEN = env("MONIME_ACCESS_TOKEN", default="")
 MONIME_SPACE_ID = env("MONIME_SPACE_ID", default="")
 MONIME_WEBHOOK_SECRET = env("MONIME_WEBHOOK_SECRET", default="")
 MONIME_VERSION = env("MONIME_VERSION", default="caph.2025-08-23")
@@ -245,7 +245,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle", "rest_framework.throttling.UserRateThrottle"],
     "NUM_PROXIES": TRUSTED_PROXY_COUNT,  # otherwise a forged X-Forwarded-For would dodge every limit
     "DEFAULT_THROTTLE_RATES": {"admin_write": "120/hour", "webhook": "600/min", "anon": "60/min", "user": "300/min", "login": "10/min", "session": "120/min", "enquiry": "10/hour", "sensitive": "10/hour",
-                               "register": "10/hour", "booking": "20/hour", "payment": "20/hour", "quote": "60/hour", "verify": "10/min", "resend": "5/hour", "reset": "5/hour", "avatar": "20/hour", "two_factor": "20/hour", "contact": "10/hour"},
+                               "register": "10/hour", "booking": "20/hour", "payment": "20/hour", "quote": "60/hour", "verify": "10/min", "resend": "5/hour", "reset": "5/hour", "avatar": "20/hour", "two_factor": "20/hour", "contact": "10/hour", "feedback": "10/hour"},
 }
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
