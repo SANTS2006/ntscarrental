@@ -339,3 +339,31 @@ a:not(.btn):not([class*="btn-"]):not(.auth-cta) { transition: color .2s ease, op
 .dark .link:hover { color: color-mix(in srgb, var(--accent) 55%, #fff); }
 footer a:hover { transform: translateX(3px); }
 @media (prefers-reduced-motion: reduce) { .link:hover, footer a:hover { transform: none; } }
+
+/* ---- Custom form controls: every field is drawn by us, not the browser ---- */
+.input { border-width: 1.5px; border-radius: .85rem; transition: border-color .2s, background-color .2s, box-shadow .2s, transform .2s; }
+.input:hover:not(:disabled):not(:focus) { border-color: color-mix(in srgb, var(--accent) 45%, var(--color-line)); }
+.input:focus { transform: translateY(-1px); }
+.input::placeholder { color: var(--color-muted); opacity: .75; font-weight: 400; }
+.input:read-only:not(select):not([type="color"]) { background-color: var(--color-hover); cursor: default; }
+.input:disabled { cursor: not-allowed; background-color: var(--color-hover); }
+.input[aria-invalid="true"]:focus { box-shadow: 0 0 0 4px rgb(239 68 68 / .18); }
+.input[type="number"]::-webkit-inner-spin-button, .input[type="number"]::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.input[type="file"] { padding: .45rem; cursor: pointer; }
+.input[type="file"]::file-selector-button, input[type="file"]::file-selector-button { margin-right: .8rem; border: 0; border-radius: .6rem; background: var(--accent); color: var(--accent-ink); padding: .5rem .95rem; font-weight: 700; font-size: .8rem; cursor: pointer; transition: filter .2s, transform .2s; }
+.input[type="file"]::file-selector-button:hover { filter: brightness(1.1); transform: translateY(-1px); }
+.input::-webkit-calendar-picker-indicator { border-radius: .4rem; padding: .15rem; transition: background-color .2s, opacity .2s; }
+.input::-webkit-calendar-picker-indicator:hover { opacity: 1; background-color: color-mix(in srgb, var(--accent) 15%, transparent); }
+textarea.input { min-height: 6rem; line-height: 1.5; }
+/* A custom drop-down list where the browser supports it; other browsers keep the styled closed box. */
+@supports (appearance: base-select) {
+  select.input, select.input::picker(select) { appearance: base-select; }
+  select.input { background-image: none; padding-right: .9rem; display: flex; align-items: center; justify-content: space-between; }
+  select.input::picker-icon { color: var(--color-muted); transition: rotate .2s; }
+  select.input:open::picker-icon { rotate: 180deg; }
+  select.input::picker(select) { border: 1.5px solid var(--color-line); border-radius: .85rem; background: var(--color-surface); padding: .35rem; margin-top: .35rem; box-shadow: 0 18px 40px -16px rgb(0 0 0 / .35); }
+  select.input option { border-radius: .55rem; padding: .55rem .75rem; transition: background-color .15s; }
+  select.input option:hover, select.input option:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); outline: none; }
+  select.input option:checked { background: color-mix(in srgb, var(--accent) 20%, transparent); font-weight: 700; }
+  select.input option::checkmark { color: var(--accent); }
+}
