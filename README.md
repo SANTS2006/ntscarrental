@@ -52,6 +52,10 @@ The main website shows no sign-in link: five quick clicks on the same empty spac
 - Branches, staff and role permissions, customers with private driver documents
 - Fleet, availability, pricing rules and extras, quotes, reservations and holds
 - Office payments, Monime online payments, receipts, refunds, cashier shifts
+- Withdrawals: the administrator, or staff given the withdrawals permission, record money taken out of rental
+  payments received (deposits excluded). The balance is checked on the server, every withdrawal is kept, can be
+  reversed with a reason but never deleted, and is written to the audit log. The system records the payout; it does
+  not send money
 - E-signed agreements, handover, return, inspection, damage, deposit ledger and disputes
 - Maintenance, expenses and fleet document reminders
 - Payroll and payslips

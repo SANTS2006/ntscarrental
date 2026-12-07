@@ -6,6 +6,7 @@ from . import views
 router = DefaultRouter()
 router.register("receipts", views.ReceiptViewSet, basename="receipt")
 router.register("refunds", views.RefundViewSet, basename="refund")
+router.register("withdrawals", views.WithdrawalViewSet, basename="withdrawal")
 router.register("payments", views.PaymentViewSet, basename="payment")
 
 urlpatterns = [

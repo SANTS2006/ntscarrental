@@ -57,7 +57,7 @@ else gets 403 `cross_origin`.
 - Errors: `{"error": {"code", "message", "details"}}`. For field errors read `details`.
 - Lists: `{"count", "next", "previous", "results"}`, 25 per page, `?page=2`. See `frontend/src/lib/paging.tsx`.
 - Money is a string with two decimals. Times are ISO 8601; the company's time zone decides calendar days.
-- `Idempotency-Key` (max 64 characters) on `reservations/`, `payments/record/`, `refunds/`: use one new key per
+- `Idempotency-Key` (max 64 characters) on `reservations/`, `payments/record/`, `refunds/`, `withdrawals/`: use one new key per
   intended action and reuse it only to retry that same action.
 - 429 means rate limited. 403 or 404 for records you may not see.
 
@@ -101,3 +101,11 @@ then `{"type":"notification","data":...}`. Reconnect with a fresh token when clo
 | Enquiries | `services`, `event-requests`, `catalogue-links`, `contact-messages` (+ `read, unread`), `site-feedback` (+ `read, unread`; `?site=platform|companies`), public `POST feedback/` and `tenants/{slug}/feedback/` |
 | Notices | `notifications` (+ `unread-count, read-all, preferences`) |
 | Public | `public/platform, plans, contact, tenants/{slug}/*, catalogue/{token}` |
+
+## Withdrawals (`withdrawals.manage`)
+- `GET /withdrawals/balance/`: available = rental money received minus rental refunds minus completed withdrawals
+  (security deposits are not included)
+- `GET /withdrawals/` (filters `status`, `method`, `search`), `GET /withdrawals/<id>/`
+- `POST /withdrawals/` `{amount, method (bank|mobile_money|cash|other), destination, reference?, purpose?}`: refused
+  above the available balance
+- `POST /withdrawals/<id>/reverse/` `{reason}`: the record stays, the money becomes available again

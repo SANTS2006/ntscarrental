@@ -142,7 +142,7 @@
   /* A square button holding only an icon (theme, notifications, close). */
   .icon-btn { @apply relative grid size-10 shrink-0 place-items-center rounded-xl text-soft transition hover:bg-hover hover:text-strong; }
 
-  .link { @apply font-medium hover:underline underline-offset-4; color: var(--accent); }
+  .link { @apply font-medium; color: var(--accent); }
   .accent-text { color: var(--accent); }
   /* Dark company colours stay readable as text on the dark theme. */
   .dark .link, .dark .accent-text { color: color-mix(in srgb, var(--accent) 55%, white); }
@@ -184,7 +184,7 @@
 
   .eyebrow { @apply text-[11px] font-bold uppercase tracking-[0.18em] text-muted; }
   .display { font-family: var(--font-display); @apply font-bold tracking-[-0.035em]; }
-  .wrap { @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8; }
+  .wrap { @apply mx-auto w-[90%]; }
   .tabular { font-variant-numeric: tabular-nums; }
   .gradient-text { background: linear-gradient(100deg, #fff 20%, color-mix(in srgb, var(--accent) 45%, #fff) 80%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
@@ -307,3 +307,28 @@ button[aria-busy="true"]::after, a.btn[aria-busy="true"]::after { content: ""; p
 .btn-primary[aria-busy="true"] { --busy-ring: var(--accent-ink); }
 .btn-danger[aria-busy="true"] { --busy-ring: #fff; }
 @media (prefers-reduced-motion: reduce) { button[aria-busy="true"]::after, a.btn[aria-busy="true"]::after { animation-duration: 2.4s; } }
+
+
+/* Sign-in and registration: one card, soft filled fields, a strong brand panel (after a reference design). */
+.auth-card .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.auth-card .input { background-color: var(--color-hover); border-color: transparent; border-radius: .8rem; padding-block: .85rem; font-size: .9rem; }
+.auth-card .input:focus { background-color: var(--color-surface); }
+.auth-card .field-icon { margin-top: 0; }
+.auth-card .btn-primary { text-transform: uppercase; letter-spacing: .07em; font-weight: 800; font-size: .85rem; border-radius: .8rem; box-shadow: 0 10px 24px -14px var(--accent); }
+.auth-card .btn-secondary { border-radius: .8rem; }
+.auth-panel { background: radial-gradient(28rem 20rem at 85% 0%, rgb(255 255 255 / 0.18), transparent 70%), linear-gradient(155deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #000)); color: #fff; }
+.auth-panel:is(.x), .auth-panel { --on-panel: #fff; }
+.auth-car { --accent: #f8fafc; }
+.auth-cta { display: inline-block; border: 2px solid #fff; border-radius: .7rem; padding: .7rem 2.2rem; font-size: .8rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #fff; transition: background .2s, color .2s, transform .2s; }
+.auth-cta:hover { background: #fff; color: color-mix(in srgb, var(--accent) 85%, #000); transform: translateY(-2px); }
+.auth-ghost { display: flex; align-items: center; justify-content: center; gap: .5rem; font-size: .8rem; font-weight: 600; color: var(--color-muted); transition: color .2s; }
+.auth-ghost:hover { color: var(--accent); }
+
+/* Links are never underlined. They answer the pointer instead: the colour deepens and the text lifts a little. */
+a { text-decoration: none; }
+a:not(.btn):not([class*="btn-"]):not(.auth-cta) { transition: color .2s ease, opacity .2s ease, transform .2s ease; }
+.link { display: inline-block; transition: color .2s ease, transform .2s ease, opacity .2s ease; }
+.link:hover { transform: translateY(-1px); color: color-mix(in srgb, var(--accent) 75%, #000); }
+.dark .link:hover { color: color-mix(in srgb, var(--accent) 55%, #fff); }
+footer a:hover { transform: translateX(3px); }
+@media (prefers-reduced-motion: reduce) { .link:hover, footer a:hover { transform: none; } }

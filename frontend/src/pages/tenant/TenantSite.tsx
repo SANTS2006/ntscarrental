@@ -156,6 +156,33 @@ function QuickSearch({ base }: { base: string }) {
   )
 }
 
+const PERKS: [string, string][] = [
+  ['Clear, honest pricing', 'See the full price, including extras and taxes, before you book. No surprises at the counter.'],
+  ['Book in minutes', 'Pick your dates, choose a vehicle and reserve online, any time of day.'],
+  ['Pay your way', 'Pay online or at our counter. You get a receipt every time.'],
+  ['Convenient pickup', 'Collect and return at any of our locations, with a checked and cleaned vehicle.'],
+]
+const BOOKING_STEPS: [string, string][] = [['Choose', 'Search by dates and pick the vehicle that suits you.'], ['Reserve', 'Confirm your details and pay online or at the counter.'], ['Collect', 'Show your licence, sign the agreement and drive away.'], ['Return', 'Bring it back on time and we refund your deposit.']]
+
+function WhyUs({ name }: { name: string }) {
+  return (
+    <>
+      <Wrap>
+        <Reveal><p className="eyebrow">Why {name}</p><h2 className="display mt-1 text-3xl text-strong">Renting made simple</h2><div className="lane mt-4" /></Reveal>
+        <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {PERKS.map(([t, x], i) => <li key={t}><Reveal delay={i * 80} className="h-full"><div className="card tilt h-full p-5"><h3 className="font-semibold text-strong">{t}</h3><p className="mt-1.5 text-sm text-muted">{x}</p></div></Reveal></li>)}
+        </ul>
+      </Wrap>
+      <div className="bg-mist"><Wrap>
+        <Reveal><p className="eyebrow">How booking works</p><h2 className="display mt-1 text-3xl text-strong">Four easy steps</h2></Reveal>
+        <ol className="mt-8 grid gap-x-6 gap-y-8 md:grid-cols-4">
+          {BOOKING_STEPS.map(([t, x], i) => <li key={t}><Reveal delay={i * 100} className="border-t-2 border-strong pt-5"><p className="accent-text display tabular text-sm">0{i + 1}</p><h3 className="mt-2 text-lg font-semibold text-strong">{t}</h3><p className="mt-1.5 text-sm text-muted">{x}</p></Reveal></li>)}
+        </ol>
+      </Wrap></div>
+    </>
+  )
+}
+
 export function TenantHome() {
   const t = useT()
   const s = t.site
@@ -200,8 +227,10 @@ export function TenantHome() {
         </section>
       )}
 
+      <WhyUs name={t.name} />
+
       {s.about_text && (
-        <div className="bg-mist">
+        <div>
           <Wrap><Reveal>
             <h2 className="display text-3xl text-strong">About {t.name}</h2>
             <p className="mt-4 line-clamp-6 max-w-3xl whitespace-pre-line text-soft">{s.about_text}</p>

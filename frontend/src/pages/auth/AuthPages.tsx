@@ -1,9 +1,9 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowRight, BarChart3, CalendarCheck, Globe, KeyRound, Lock, Mail, Phone, ShieldCheck, User } from 'lucide-react'
+import { ArrowRight, Globe, KeyRound, Lock, Mail, Phone, User } from 'lucide-react'
 import { api, ApiError, setTenantSlug, errorText } from '../../lib/api'
 import { useAuth, websiteOf } from '../../lib/auth'
 import { Seo, useCompanyBrand, usePlatformPublic, useTenantSite } from '../../lib/site'
@@ -13,8 +13,11 @@ import { Car3D } from '../../ui/Car3D'
 import { ThemeToggle } from '../../ui/ThemeToggle'
 import { Alert, Field } from '../../ui/kit'
 
-/** Split-screen frame. On a company's pages it takes the company's name and colour. */
-function Shell({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
+interface Side { title: string; text: string; to: string; label: string }
+
+/** One card in two halves: the form on the left, the company's (or the platform's) colour panel with the turning car
+ *  on the right. On a company's pages it takes the company's name, logo and colours. */
+function Shell({ title, intro, children, side }: { title: string; intro?: string; children: ReactNode; side?: Side }) {
   const { slug } = useParams()
   const { user } = useAuth()
   setTenantSlug(slug ?? null)
@@ -24,41 +27,37 @@ function Shell({ title, intro, children }: { title: string; intro?: string; chil
   const site = useTenantSite(brandSlug).data
   const platform = usePlatformPublic().data
   const website = brandSlug ? `/rentals/${brandSlug}` : websiteOf(user)
-  const style = undefined as CSSProperties | undefined
   const brand = brandSlug ? (site?.name ?? '') : (platform?.platform_name ?? 'NTSCARRENTAL')
   const contact = brandSlug ? { email: site?.contact_email, phone: site?.contact_phone } : { email: platform?.contact_email, phone: platform?.contact_phone }
+  const panel: Side = side ?? {
+    title: brandSlug ? `Welcome to ${brand || 'our rentals'}` : 'Welcome back',
+    text: brandSlug ? 'Your next drive starts here.' : 'Operations, in one clear view.',
+    to: website, label: 'Visit website',
+  }
   return (
-    <main style={style} className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
+    <main className="grid min-h-screen place-items-center bg-ink-950 px-3 py-10 sm:px-6">
       <Seo title={brand ? `${title} | ${brand}` : title} noindex />
-      <aside className="night sticky top-0 hidden h-screen flex-col justify-between overflow-hidden p-10 text-white lg:flex xl:p-12">
-        <Link to={website} className="flex items-center gap-3"><BrandMark className="size-12 shrink-0 rounded-xl" /><span className="display text-lg">{brand}</span></Link>
-        <div>
-          <p className="display gradient-text max-w-md text-3xl xl:text-4xl">{brandSlug ? 'Your next drive starts here.' : 'Operations, in one clear view.'}</p>
-          <Car3D className="mt-4 max-h-[46vh]" />
-          <div className="road" />
-          <ul className="stagger mt-6 grid grid-cols-3 gap-3">
-            {(brandSlug ? [[CalendarCheck, 'Live availability'], [ShieldCheck, 'Secure account'], [KeyRound, 'Quick pickup']] as const
-              : [[CalendarCheck, 'Bookings'], [BarChart3, 'Reports'], [ShieldCheck, 'Role access']] as const).map(([Icon, text]) => (
-              <li key={text} className="glass rounded-2xl p-3 text-xs font-semibold text-slate-200"><Icon size={18} className="mb-2 text-white" />{text}</li>
-            ))}
-          </ul>
-        </div>
-        <p className="text-xs text-slate-500">Secure sign-in. Never share your password or codes.</p>
-      </aside>
-      <section className="relative flex items-center justify-center bg-mist px-4 py-16 sm:px-6">
-        <ThemeToggle className="!absolute right-4 top-4" />
-        <div className="w-full max-w-md">
-          <Link to={website} className="mb-6 flex items-center justify-center gap-3 lg:hidden"><BrandMark className="size-12 shrink-0 rounded-xl" /><span className="display text-strong">{brand}</span></Link>
-          <div className="card rise p-6 !shadow-lift sm:p-8">
-            <h1 className="display text-3xl text-strong">{title}</h1>
-            <div className="lane mt-4" />
-            {intro && <p className="mt-4 text-sm text-muted">{intro}</p>}
+      <ThemeToggle className="!absolute right-4 top-4 !text-slate-300 hover:!bg-white/10" />
+      <div className="auth-card rise grid w-full max-w-5xl overflow-hidden rounded-[2rem] bg-surface shadow-lift md:grid-cols-2">
+        <section className="flex flex-col justify-center p-7 sm:p-12">
+          <div className="mx-auto w-full max-w-sm">
+            <h1 className="display text-center text-3xl uppercase tracking-wide text-strong sm:text-4xl">{title}</h1>
+            {intro && <p className="mt-3 text-center text-sm text-muted">{intro}</p>}
             <div className="mt-6">{children}</div>
-            <Link to={website} className="btn-secondary mt-4 w-full"><Globe size={16} />{brand ? `Go to ${brand} website` : 'Go to website'}</Link>
+            {panel.to !== website && <Link to={website} className="auth-ghost mt-5"><Globe size={15} />{brand ? `Go to ${brand} website` : 'Go to website'}</Link>}
             {(contact.email || contact.phone) && <p className="mt-4 break-words text-center text-xs text-muted">Need help? {[contact.email, contact.phone].filter(Boolean).join(' · ')}</p>}
           </div>
-        </div>
-      </section>
+        </section>
+        <aside className="auth-panel relative flex flex-col items-center justify-between gap-4 overflow-hidden p-7 text-center text-white sm:p-10">
+          <Link to={website} className="relative z-10 flex items-center gap-3"><BrandMark className="size-11 shrink-0 rounded-xl" /><span className="display text-lg">{brand}</span></Link>
+          <div className="auth-car relative z-10 hidden w-full max-w-xs md:block"><Car3D className="max-h-56" /><div className="road" /></div>
+          <div className="relative z-10">
+            <h2 className="display text-3xl">{panel.title}</h2>
+            <p className="mx-auto mt-2 max-w-xs text-sm text-white/85">{panel.text}</p>
+            <Link to={panel.to} className="auth-cta mt-5">{panel.label}</Link>
+          </div>
+        </aside>
+      </div>
     </main>
   )
 }
@@ -115,11 +114,13 @@ export function LoginPage() {
     return f.handleSubmit((v) => signIn(v))(e)
   }
   return (
-    <Shell title="Sign in">
+    <Shell title="Sign in" side={slug ? { title: 'New here?', text: 'Create an account and book your next drive.', to: `/rentals/${slug}/register`, label: 'Sign up' } : undefined}>
+      {/* Everyone with an account: Google proves the address, and two-step sign-in is still asked for. */}
+      <GoogleButton text="continue_with" divider="or sign in with email and password" onToken={withGoogle} />
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <Field icon={<Mail size={17} />} label="Email" type="email" autoComplete="username" error={f.formState.errors.email?.message} {...f.register('email')} />
         <Field icon={<Lock size={17} />} label="Password" placeholder="Enter your password" type="password" autoComplete="current-password" error={f.formState.errors.password?.message} {...f.register('password')} />
-        <p className="text-right text-sm"><Link className="link" to={slug ? `/rentals/${slug}/forgot-password` : '/forgot-password'}>Forgot your password?</Link></p>
+        <p className="text-center text-sm"><Link className="link" to={slug ? `/rentals/${slug}/forgot-password` : '/forgot-password'}>Forgot your password?</Link></p>
         {needsCode && <Field icon={<KeyRound size={17} />} label="Code from your authenticator app" placeholder="6 digits, or a backup code" required autoFocus autoComplete="one-time-code" maxLength={20} value={otp} onChange={(e) => setOtp(e.target.value)} />}
         {err && <Alert tone="error">{err}</Alert>}
         <Submit busy={f.formState.isSubmitting}>Sign in</Submit>
@@ -130,9 +131,6 @@ export function LoginPage() {
           {companies.map((c) => <button key={c.slug} type="button" className="btn-secondary w-full" onClick={() => signIn(f.getValues() as z.infer<typeof loginSchema>, c.slug)}>{c.name}</button>)}
         </div>
       )}
-      {/* Everyone with an account: Google proves the address, and two-step sign-in is still asked for. */}
-      <GoogleButton text="signin_with" onToken={withGoogle} />
-      {slug && <p className="mt-6 text-center text-sm text-muted">New here? <Link className="link" to={`/rentals/${slug}/register`}>Create an account</Link></p>}
     </Shell>
   )
 }
@@ -215,7 +213,17 @@ export function RegisterPage() {
     }
   })
   return (
-    <Shell title="Create your account">
+    <Shell title="Create your account" side={{ title: 'Welcome back', text: 'Already have an account? Sign in to continue.', to: `/rentals/${slug}/login`, label: 'Sign in' }}>
+      {/* Signing up with Google needs no agreement tick, and none is recorded. */}
+      <GoogleButton text="continue_with" divider="or register with your email" onToken={async (token) => {
+        setErr('')
+        try {
+          await google(token, false)
+          nav(`/rentals/${slug}/account`)
+        } catch (x) {
+          setErr(errorText(x))
+        }
+      }} />
       <form onSubmit={onSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
         <Field className="sm:col-span-2" icon={<User size={17} />} label="Full name" placeholder="e.g. Aminata Kamara" autoComplete="name" error={e.full_name?.message} {...f.register('full_name')} />
         <Field className="sm:col-span-2" icon={<Mail size={17} />} label="Email" type="email" autoComplete="email" error={e.email?.message} {...f.register('email')} />
@@ -236,17 +244,6 @@ export function RegisterPage() {
         {err && <div className="sm:col-span-2"><Alert tone="error">{err}</Alert></div>}
         <div className="sm:col-span-2"><Submit busy={f.formState.isSubmitting}>Create account</Submit></div>
       </form>
-      {/* Signing up with Google needs no agreement tick, and none is recorded. */}
-      <GoogleButton text="signup_with" onToken={async (token) => {
-        setErr('')
-        try {
-          await google(token, false)
-          nav(`/rentals/${slug}/account`)
-        } catch (x) {
-          setErr(errorText(x))
-        }
-      }} />
-      <p className="mt-6 text-center text-sm text-muted">Already registered? <Link className="link" to={`/rentals/${slug}/login`}>Sign in</Link></p>
     </Shell>
   )
 }

@@ -117,7 +117,7 @@ export function AccountDocuments() {
           {docs.data?.results.map((d) => (
             <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
               <span><span className="font-medium">{DOC_TYPES[d.doc_type]}</span>{d.review_note && <span className="block text-xs text-muted">{d.review_note}</span>}</span>
-              <span className="flex items-center gap-3"><Badge status={d.status} />{d.status !== 'verified' && <button type="button" className="text-sm font-medium text-red-600 hover:underline" onClick={() => askRemove(d)}>Remove</button>}</span>
+              <span className="flex items-center gap-3"><Badge status={d.status} />{d.status !== 'verified' && <button type="button" className="text-sm font-medium text-red-600 hover:opacity-70 transition" onClick={() => askRemove(d)}>Remove</button>}</span>
             </li>
           ))}
           {docs.data?.results.length === 0 && <li className="py-3 text-muted">No documents uploaded yet.</li>}

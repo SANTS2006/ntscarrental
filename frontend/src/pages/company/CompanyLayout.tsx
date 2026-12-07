@@ -1,5 +1,5 @@
 import { Navigate, useLocation } from 'react-router-dom'
-import { BarChart3, Building2, CalendarDays, Car, ClipboardCheck, CreditCard, Globe, Inbox, KeyRound, LayoutDashboard, QrCode, RotateCcw, Settings, ShieldAlert, Tag, UserCog, Users, Wallet, Wrench, BadgeDollarSign, Bell, Mail, History, ReceiptText, LifeBuoy, Star, ThumbsUp } from 'lucide-react'
+import { BarChart3, Building2, CalendarDays, Car, ClipboardCheck, CreditCard, Globe, Inbox, KeyRound, LayoutDashboard, QrCode, RotateCcw, Settings, ShieldAlert, Tag, UserCog, Users, Wallet, Wrench, BadgeDollarSign, Bell, Mail, History, ReceiptText, LifeBuoy, Star, ThumbsUp, Landmark } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
@@ -46,6 +46,7 @@ export function CompanyLayout() {
     { title: 'Money', items: [
       { to: '/company/payments', label: 'Payments', icon: icon(CreditCard), show: can('payments.view') || can('payments.record') },
       { to: '/company/refunds', label: 'Refunds', icon: icon(RotateCcw), show: can('refunds.manage') || can('payments.record') },
+      { to: '/company/withdrawals', label: 'Withdrawals', icon: icon(Landmark), show: can('withdrawals.manage') },
       { to: '/company/pricing', label: 'Pricing and extras', icon: icon(Tag), show: can('pricing.manage') },
       { to: '/company/payroll', label: 'Payroll', icon: icon(Wallet), show: can('payroll.manage') },
       { to: '/company/my-salary', label: 'My salary', icon: icon(BadgeDollarSign) },

@@ -42,6 +42,7 @@ own branch and extra permissions. The person switches under **Switch role** in t
 | Manage extras and pricing rules (`pricing.manage`) |  |  |  |  |  |  |
 | Manage services and QR catalogues (`services.manage`) | yes |  |  |  |  |  |
 | Approve and process refunds (`refunds.manage`) | yes |  |  |  |  |  |
+| Withdraw money and view withdrawals (`withdrawals.manage`) | yes |  |  |  |  |  |
 | Deduct from and release security deposits, resolve disputes (`deposits.manage`) | yes |  |  |  |  |  |
 | Answer support tickets (`support.manage`) | yes | yes |  |  |  |  |
 | Reply to and hide reviews (`reviews.manage`) | yes |  |  |  |  |  |

@@ -19,7 +19,7 @@ export function AccountLayout() {
   if (!user) return <Navigate to={`/rentals/${slug}/login`} replace />
   if (user.role !== 'customer') return <Navigate to={systemPath(user)} replace />
   if (user.tenant_slug !== slug) return <Navigate to={systemPath(user)} replace />
-  if (q.isLoading) return <div className="mx-auto max-w-5xl p-8"><Loader variant="page" /></div>
+  if (q.isLoading) return <div className="mx-auto w-[90%] py-8"><Loader variant="page" /></div>
   if (!q.data) return <main className="grid min-h-screen place-items-center"><Empty title="This company is not available." /></main>
   const t = q.data
   const base = `/rentals/${t.slug}/account`

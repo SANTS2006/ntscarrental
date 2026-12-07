@@ -100,7 +100,7 @@ export function AppShell({ groups, brand, home, accountPath, website, notificati
         <NotificationBell allPath={notificationsPath} />
         <UserMenu links={[{ to: accountPath, label: 'Account', icon: <UserCog size={16} /> }]} />
       </header>
-      <main className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
+      <main className="mx-auto w-[90%] py-4 sm:py-6 lg:py-8">
         <div key={pathname} className={`rise ${stacked ? 'space-y-5' : ''}`}><Suspense fallback={<Loader variant="page" />}><Outlet context={context} /></Suspense></div>
       </main>
     </div>

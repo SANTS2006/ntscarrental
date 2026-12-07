@@ -130,7 +130,7 @@ export function DepositsPage() {
       )}
       <Card>
         <Field label="Find a reservation" placeholder="Reference, customer name or email" value={term} onChange={(e) => setTerm(e.target.value)} hint="Type at least three characters." />
-        <ul className="mt-2 divide-y divide-line">{found.data?.results.slice(0, 8).map((r) => <li key={r.id}><button type="button" className="w-full py-2 text-left text-sm hover:underline" onClick={() => { setPicked(r); setTerm('') }}><b>{r.reference}</b> · {r.customer_name} · {r.vehicle_name}</button></li>)}</ul>
+        <ul className="mt-2 divide-y divide-line">{found.data?.results.slice(0, 8).map((r) => <li key={r.id}><button type="button" className="w-full py-2 text-left text-sm hover:opacity-70 transition" onClick={() => { setPicked(r); setTerm('') }}><b>{r.reference}</b> · {r.customer_name} · {r.vehicle_name}</button></li>)}</ul>
         {found.data?.results.length === 0 && <p className="mt-2 text-sm text-muted">No reservation matches.</p>}
       </Card>
       {picked ? <Case key={picked.id} r={picked} /> : <Card><Empty icon={<ShieldAlert size={20} />} title="Choose a reservation">Its deposit, damage records and photos appear here.</Empty></Card>}

@@ -26,6 +26,7 @@ PERMISSIONS = {
     "deposits.manage": "Deduct from and release security deposits, resolve disputes",
     "support.manage": "Answer customers' support tickets",
     "reviews.manage": "Reply to and hide customer reviews",
+    "withdrawals.manage": "Withdraw money paid to the system and view withdrawal records",
 }
 
 ROLE_DEFAULTS: dict[str, set[str]] = {

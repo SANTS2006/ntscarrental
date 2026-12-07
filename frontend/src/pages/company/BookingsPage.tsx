@@ -102,7 +102,7 @@ function NewBooking({ onClose }: { onClose: () => void }) {
             <>
               <Field label="Customer" required placeholder="Search by name, email or phone" value={term} onChange={(e) => setTerm(e.target.value)} hint="Register walk-in customers under Customers first." />
               <ul className="mt-1 divide-y divide-line">
-                {found.data?.results.slice(0, 6).map((c) => <li key={c.id}><button type="button" className="w-full py-2 text-left text-sm hover:underline" onClick={() => setCustomer(c)}>{c.full_name} <span className="text-muted">· {c.email}</span></button></li>)}
+                {found.data?.results.slice(0, 6).map((c) => <li key={c.id}><button type="button" className="w-full py-2 text-left text-sm hover:opacity-70 transition" onClick={() => setCustomer(c)}>{c.full_name} <span className="text-muted">· {c.email}</span></button></li>)}
               </ul>
               {found.data?.results.length === 0 && <p className="text-sm text-muted">No customer matches.</p>}
             </>

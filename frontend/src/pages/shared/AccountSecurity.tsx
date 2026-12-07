@@ -125,7 +125,7 @@ function Sessions({ canDeactivate }: { canDeactivate: boolean }) {
         {q.data?.slice(0, 5).map((s, i) => <li key={i} className="flex flex-wrap justify-between gap-2"><span>Signed in {dateTime(s.created_at)}</span><span className="text-muted">expires {dateTime(s.expires_at)}</span></li>)}
       </ul>
       {(q.data?.length ?? 0) > 5 && <p className="mt-2 text-xs text-muted">and {q.data!.length - 5} more.</p>}
-      {canDeactivate && <button type="button" className="mt-5 text-sm font-medium text-red-600 hover:underline" onClick={deactivate}>Deactivate my account</button>}
+      {canDeactivate && <button type="button" className="mt-5 text-sm font-medium text-red-600 hover:opacity-70 transition" onClick={deactivate}>Deactivate my account</button>}
     </Card>
   )
 }

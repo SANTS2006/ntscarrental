@@ -71,6 +71,7 @@ const BookingsPage = page(() => import('./pages/company/BookingsPage'), 'Booking
 const VehiclesPage = page(() => import('./pages/company/VehiclesPage'), 'VehiclesPage')
 const CustomersPage = page(() => import('./pages/company/CustomersPage'), 'CustomersPage')
 const PaymentsPage = page(() => import('./pages/company/PaymentsPage'), 'PaymentsPage')
+const WithdrawalsPage = page(() => import('./pages/company/WithdrawalsPage'), 'WithdrawalsPage')
 const RefundsPage = page(() => import('./pages/company/RefundsPage'), 'RefundsPage')
 const RentalsPage = page(() => import('./pages/company/RentalsPage'), 'RentalsPage')
 const DepositsPage = page(() => import('./pages/company/DepositsPage'), 'DepositsPage')
@@ -161,6 +162,7 @@ export default function App() {
                     <Route path="maintenance" element={<MaintenancePage />} />
                     <Route path="payments" element={<PaymentsPage />} />
                     <Route path="refunds" element={<RefundsPage />} />
+                    <Route path="withdrawals" element={<WithdrawalsPage />} />
                     <Route path="pricing" element={<CompanyPricingPage />} />
                     <Route path="payroll" element={<PayrollPage />} />
                     <Route path="my-salary" element={<MySalaryPage />} />

@@ -174,3 +174,44 @@ class ShiftEntry(TenantScopedModel):
     class Meta:
         ordering = ["created_at"]
         constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0), name="shift_entry_positive")]
+
+
+class Withdrawal(TenantScopedModel):
+    """Money the company takes out of what customers paid to the system. A record of a payout made outside the
+    system (bank, mobile money or cash); the system never moves money itself. Rows are never deleted."""
+
+    class Method(models.TextChoices):
+        BANK = "bank", "Bank transfer"
+        MOBILE_MONEY = "mobile_money", "Mobile money"
+        CASH = "cash", "Cash"
+        OTHER = "other", "Other"
+
+    class Status(models.TextChoices):
+        COMPLETED = "completed", "Completed"
+        REVERSED = "reversed", "Reversed"
+
+    reference = models.CharField(max_length=30, unique=True)
+    currency = models.CharField(max_length=3)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    balance_before = models.DecimalField(max_digits=12, decimal_places=2)
+    balance_after = models.DecimalField(max_digits=12, decimal_places=2)
+    method = models.CharField(max_length=14, choices=Method.choices)
+    destination = models.CharField(max_length=150)  # account / phone number / who received the cash
+    external_reference = models.CharField(max_length=100, blank=True)  # bank or mobile money transaction id
+    purpose = models.CharField(max_length=300, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.COMPLETED, db_index=True)
+    made_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    reversed_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name="+")
+    reversed_at = models.DateTimeField(null=True, blank=True)
+    reversal_reason = models.CharField(max_length=300, blank=True)
+    idempotency_key = models.CharField(max_length=64, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["tenant", "status", "created_at"])]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="withdrawal_amount_positive"),
+            models.UniqueConstraint(fields=["tenant", "made_by", "idempotency_key"],
+                                    condition=~models.Q(idempotency_key=""), name="withdrawal_idem_unique"),
+        ]

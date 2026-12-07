@@ -123,7 +123,7 @@ export function CataloguePage() {
       <Seo title={`Vehicles | ${company.name}`} noindex />
       <header className="night px-4 py-6 text-white">
         <h1 className="display text-2xl">{company.name}</h1>
-        <p className="text-sm text-slate-300">{branch ?? 'All branches'}{company.phone && <> · <a href={`tel:${company.phone}`} className="underline">{company.phone}</a></>}</p>
+        <p className="text-sm text-slate-300">{branch ?? 'All branches'}{company.phone && <> · <a href={`tel:${company.phone}`} className="">{company.phone}</a></>}</p>
         <div className="lane mt-4" />
       </header>
       {picked ? (

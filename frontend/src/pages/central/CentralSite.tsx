@@ -149,6 +149,55 @@ function CallToAction() {
   )
 }
 
+const FACTS: [string, string][] = [['7', 'staff roles with their own permissions'], ['16', 'reports with CSV and PDF export'], ['1', 'website per company, in its own colours'], ['0', "access to another company's data"]]
+
+const AUDIENCES: [string, string][] = [
+  ['Owners and administrators', 'See revenue, bookings and branch performance, set prices and control exactly what each person may do.'],
+  ['Branch managers and agents', 'Handle reservations, handovers and returns with checklists, photos and e-signed agreements.'],
+  ['Cashiers and accountants', 'Record payments, issue receipts, manage refunds and deposits, withdraw money, and keep a full audit trail.'],
+  ['Customers', 'Browse the fleet, book and pay online, sign the agreement and follow their rentals from their own account.'],
+]
+
+const TRUST: [string, string][] = [
+  ['Every company is separate', 'Each company sees only its own vehicles, customers and money. This is enforced on the server, not just on screen.'],
+  ['Payments you can trust', 'Online payments are confirmed with the payment provider, never by a customer returning to a web page. Card details and PINs are never stored.'],
+  ['Deposits kept apart', 'Security deposits are tracked in their own ledger and are never counted as ordinary income.'],
+  ['A record of everything', 'Payments, refunds, withdrawals and changes are written to an audit log that cannot be edited. Encrypted backups protect your data.'],
+]
+
+function Facts() {
+  return (
+    <div className="border-y border-line bg-surface">
+      <ul className="wrap grid grid-cols-2 gap-6 py-8 lg:grid-cols-4">
+        {FACTS.map(([n, t]) => <li key={t}><p className="display tabular accent-text text-4xl">{n}</p><p className="mt-1 text-sm text-muted">{t}</p></li>)}
+      </ul>
+    </div>
+  )
+}
+
+function Audiences() {
+  return (
+    <ul className="grid gap-4 sm:grid-cols-2">
+      {AUDIENCES.map(([t, x], i) => (
+        <li key={t}><Reveal delay={(i % 2) * 80} className="h-full"><div className="card tilt h-full p-6">
+          <h3 className="font-semibold text-strong">{t}</h3><p className="mt-1.5 text-sm text-muted">{x}</p>
+        </div></Reveal></li>
+      ))}
+    </ul>
+  )
+}
+
+function Trust() {
+  return (
+    <div className="night text-white"><Section>
+      <Heading eyebrow="Security and trust" title="Built to be careful with your money and data" />
+      <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {TRUST.map(([t, x]) => <li key={t} className="border-t-2 border-white/20 pt-5"><h3 className="flex items-center gap-2 font-semibold"><ShieldCheck size={18} className="text-signal-400" />{t}</h3><p className="mt-2 text-sm text-slate-300">{x}</p></li>)}
+      </ul>
+    </Section></div>
+  )
+}
+
 export function HomePage() {
   const { data: p } = usePlatformPublic()
   return (
@@ -176,8 +225,11 @@ export function HomePage() {
           </div>
         </div>
       </section>
+      <Facts />
       <Section><Heading eyebrow="The platform" title="Everything a rental company needs" /><FeatureGrid /></Section>
-      <div className="bg-mist"><Section><Heading eyebrow="Getting started" title="Four steps to your first booking" /><Steps /></Section></div>
+      <div className="bg-mist"><Section><Heading eyebrow="Built for your whole team" title="A clear place for everyone who touches a rental" /><Audiences /></Section></div>
+      <Section><Heading eyebrow="Getting started" title="Four steps to your first booking" /><Steps /></Section>
+      <Trust />
       <CallToAction />
     </>
   )

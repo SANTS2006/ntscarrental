@@ -48,7 +48,7 @@ function RecordPayment({ onClose }: { onClose: () => void }) {
           <ul className="mt-2 divide-y divide-line">
             {found.data?.results.slice(0, 8).map((r) => (
               <li key={r.id}>
-                <button type="button" onClick={() => { idem.current = crypto.randomUUID(); setPicked(r) }} className="flex w-full flex-wrap items-center justify-between gap-2 py-2.5 text-left text-sm hover:underline">
+                <button type="button" onClick={() => { idem.current = crypto.randomUUID(); setPicked(r) }} className="flex w-full flex-wrap items-center justify-between gap-2 py-2.5 text-left text-sm hover:opacity-70 transition">
                   <span><b>{r.reference}</b> · {r.customer_name} · {r.vehicle_name}</span><Badge status={r.status} />
                 </button>
               </li>

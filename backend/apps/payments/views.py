@@ -23,8 +23,8 @@ from apps.reservations.models import Reservation
 from apps.core import idempotency
 from apps.core.throttling import SensitiveWriteThrottle
 
-from . import gateway, services
-from .models import Payment, PaymentWebhook, Receipt, Refund
+from . import gateway, services, withdrawals
+from .models import Payment, PaymentWebhook, Receipt, Refund, Withdrawal
 
 BASE = [IsAuthenticated, PasswordChangeNotRequired, CustomerEmailVerified]
 OFFICE_METHODS = [Payment.Method.CASH, Payment.Method.MOBILE_MONEY_OFFLINE, Payment.Method.OTHER]
@@ -279,3 +279,69 @@ class MonimeWebhookView(APIView):
                                     status=status.HTTP_503_SERVICE_UNAVAILABLE)
         PaymentWebhook.objects.filter(pk=record.pk).update(outcome=outcome)
         return Response({"status": outcome})
+
+
+class WithdrawalSerializer(serializers.ModelSerializer):
+    made_by_name = serializers.SerializerMethodField()
+    reversed_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Withdrawal
+        fields = ["id", "reference", "currency", "amount", "balance_before", "balance_after", "method",
+                  "destination", "external_reference", "purpose", "status", "made_by_name", "reversed_by_name",
+                  "reversed_at", "reversal_reason", "created_at"]
+        read_only_fields = fields
+
+    def get_made_by_name(self, o):
+        return o.made_by.full_name if o.made_by else ""
+
+    def get_reversed_by_name(self, o):
+        return o.reversed_by.full_name if o.reversed_by else ""
+
+
+class WithdrawalViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    """Withdrawals are for the company administrator and staff granted `withdrawals.manage`."""
+
+    throttle_classes = [UserRateThrottle, SensitiveWriteThrottle]
+    permission_classes = BASE
+    serializer_class = WithdrawalSerializer
+    filter_backends = [DjangoFilterBackend, SearchFilter]
+    filterset_fields = ["status", "method"]
+    search_fields = ["reference", "destination", "external_reference", "purpose"]
+
+    def _check(self):
+        u = self.request.user
+        if u.role == Role.CUSTOMER or u.tenant is None or not has_perm(u, "withdrawals.manage"):
+            raise PermissionDenied("You do not have permission to manage withdrawals.")
+
+    def get_queryset(self):
+        self._check()
+        return Withdrawal.objects.select_related("made_by", "reversed_by").filter(tenant=self.request.user.tenant)
+
+    def create(self, request):
+        self._check()
+        d = request.data
+        try:
+            w, created = withdrawals.make_withdrawal(
+                request=request, actor=request.user, amount=d.get("amount"), method=d.get("method"),
+                destination=d.get("destination", ""), external_reference=d.get("reference", ""),
+                purpose=d.get("purpose", ""), idempotency_key=idempotency.key_from(request))
+        except services.PaymentError as exc:
+            raise ValidationError({"detail": str(exc)})
+        return Response(WithdrawalSerializer(w).data, status=status.HTTP_201_CREATED if created else 200)
+
+    @action(detail=False, methods=["get"])
+    def balance(self, request):
+        self._check()
+        s = withdrawals.balance_summary(request.user.tenant)
+        return Response({k: str(v) if k != "currency" else v for k, v in s.items()})
+
+    @action(detail=True, methods=["post"])
+    def reverse(self, request, pk=None):
+        w = self.get_object()
+        try:
+            w = withdrawals.reverse_withdrawal(request=request, actor=request.user, withdrawal=w,
+                                               reason=str(request.data.get("reason", "")))
+        except services.PaymentError as exc:
+            raise ValidationError({"detail": str(exc)})
+        return Response(WithdrawalSerializer(w).data)
