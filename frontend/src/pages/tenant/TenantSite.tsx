@@ -68,7 +68,6 @@ export function TenantLayout() {
     <div style={style} className="flex min-h-screen flex-col bg-surface">
       <header className="sticky top-0 z-20 border-b border-line bg-surface/92 backdrop-blur">
         <div style={{ background: 'var(--brand2)' }} className="h-1" />
-        <div className="progress" />
         <div className="wrap flex h-16 items-center justify-between gap-4">
           <Link to={base} className="flex min-w-0 items-center gap-3">
             {t.logo

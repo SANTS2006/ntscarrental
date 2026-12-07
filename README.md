@@ -1,4 +1,4 @@
-# NTSCARRENTAL
+# NTS Car Rental System
 
 A car rental booking and management platform for many companies. It has a central website, a booking website and
 management system for each company, and accounts for their customers. Companies cannot see each other's data.
@@ -45,7 +45,7 @@ The main website shows no sign-in link: five quick clicks on the same empty spac
 - Pages such as the home page and legal pages are also written into the HTML by the server, and anonymous public
   data is cached for 30 seconds
 - Terms of Use and Privacy Policy; customers must tick that they agree before creating an account with the form
-- NTSCARRENTAL name and logo on the main website and the system
+- NTS Car Rental System name and logo on the main website and the system
 - Search engine support: page titles, descriptions, link previews, structured data, `sitemap.xml`, `robots.txt`
 
 **Rentals**
@@ -89,7 +89,7 @@ The main website shows no sign-in link: five quick clicks on the same empty spac
 
 **Interface**
 - Works on phones and computers, light and dark themes, profile pictures
-- Loading indicators built on the NTSCARRENTAL logo, and a signing-out screen that stays until the server has
+- Loading indicators built on the NTS Car Rental System logo, and a signing-out screen that stays until the server has
   ended the session
 - Signing out returns you to your company's website (the main website for the platform administrator), and every
   sign-in and account form has a button to that website

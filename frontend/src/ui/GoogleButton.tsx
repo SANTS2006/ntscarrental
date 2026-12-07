@@ -38,14 +38,14 @@ export function GoogleButton({ onToken, text, divider }: { onToken: (idToken: st
     loadScript().then(() => {
       if (!live || !box.current || !window.google) return
       window.google.accounts.id.initialize({ client_id: clientId, callback: (r) => handler.current(r.credential) })
-      window.google.accounts.id.renderButton(box.current, { type: 'standard', theme: 'outline', size: 'large', shape: 'rectangular', logo_alignment: 'center', text, width: Math.min(box.current.clientWidth, 400) })
+      window.google.accounts.id.renderButton(box.current, { type: 'standard', theme: 'outline', size: 'large', shape: 'pill', logo_alignment: 'center', text, width: Math.min(box.current.clientWidth, 340) })
     }).catch(() => { if (live) setFailed(true) })
     return () => { live = false }
   }, [clientId, text])
   if (!clientId) return null
   return (
     <div className="mb-5">
-      <div ref={box} className="flex min-h-10 justify-center" />
+      <div className="google-wrap"><div ref={box} className="min-h-10 w-[340px] max-w-full" /></div>
       {failed && <Alert tone="warning">Google sign-in could not be loaded. Use your email and password.</Alert>}
       <p className="mt-5 flex items-center gap-3 text-xs text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">{divider}</p>
     </div>

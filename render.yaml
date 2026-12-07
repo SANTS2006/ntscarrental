@@ -32,7 +32,7 @@ services:
       - key: FRONTEND_BASE_URL # every email link starts with this
         value: https://ntscarrental.onrender.com
       - key: PLATFORM_NAME
-        value: NTSCARRENTAL
+        value: NTS Car Rental System
       - key: PLATFORM_BRAND_COLOR
         value: "#1D4ED8"
       - key: LOG_LEVEL

@@ -55,7 +55,7 @@ export function paintBrand(b: Brand): () => void {
     undo.push(() => { manifest.href = old })
   }
   const title = document.title
-  if (/NTSCARRENTAL|NTS CAR RENTAL/i.test(title)) document.title = b.name
+  if (/NTS Car Rental System|NTS CAR RENTAL/i.test(title)) document.title = b.name
 
   return () => {
     root.classList.remove('branded')

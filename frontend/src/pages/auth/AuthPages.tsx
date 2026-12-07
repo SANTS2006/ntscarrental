@@ -27,7 +27,7 @@ function Shell({ title, intro, children, side }: { title: string; intro?: string
   const site = useTenantSite(brandSlug).data
   const platform = usePlatformPublic().data
   const website = brandSlug ? `/rentals/${brandSlug}` : websiteOf(user)
-  const brand = brandSlug ? (site?.name ?? '') : (platform?.platform_name ?? 'NTSCARRENTAL')
+  const brand = brandSlug ? (site?.name ?? '') : (platform?.platform_name ?? 'NTS Car Rental System')
   const contact = brandSlug ? { email: site?.contact_email, phone: site?.contact_phone } : { email: platform?.contact_email, phone: platform?.contact_phone }
   const panel: Side = side ?? {
     title: brandSlug ? `Welcome to ${brand || 'our rentals'}` : 'Welcome back',
@@ -54,7 +54,7 @@ function Shell({ title, intro, children, side }: { title: string; intro?: string
           <div className="relative z-10">
             <h2 className="display text-3xl">{panel.title}</h2>
             <p className="mx-auto mt-2 max-w-xs text-sm text-white/85">{panel.text}</p>
-            <Link to={panel.to} className="auth-cta mt-5">{panel.label}</Link>
+            <Link to={panel.to} className="auth-cta mt-5"><Globe size={16} />{panel.label}<ArrowRight size={16} /></Link>
           </div>
         </aside>
       </div>

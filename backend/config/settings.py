@@ -227,7 +227,7 @@ TERMS_VERSION = env("TERMS_VERSION", default="1")
 BREVO_API_KEY = env("BREVO_API_KEY", default="")
 BREVO_SENDER_EMAIL = env("BREVO_SENDER_EMAIL", default="no-reply@example.com")
 GOOGLE_OAUTH_CLIENT_ID = env("GOOGLE_OAUTH_CLIENT_ID", default="")
-PLATFORM_NAME = env("PLATFORM_NAME", default="NTSCARRENTAL")
+PLATFORM_NAME = env("PLATFORM_NAME", default="NTS Car Rental System")
 PLATFORM_BRAND_COLOR = env("PLATFORM_BRAND_COLOR", default="#1D4ED8")
 
 REST_FRAMEWORK = {
@@ -253,7 +253,7 @@ SIMPLE_JWT = {
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
 }
-SPECTACULAR_SETTINGS = {"TITLE": "NTSCARRENTAL API", "VERSION": "1.0.0", "SERVE_INCLUDE_SCHEMA": False}
+SPECTACULAR_SETTINGS = {"TITLE": "NTS Car Rental System API", "VERSION": "1.0.0", "SERVE_INCLUDE_SCHEMA": False}
 
 # --- Cross-origin and cross-site protection ---
 # The website and the API are served from one address, so no other origin is ever allowed to call the API.

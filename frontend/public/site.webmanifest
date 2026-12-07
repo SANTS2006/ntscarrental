@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "NTSCARRENTAL",
-  "short_name": "NTSCARRENTAL",
+  "name": "NTS Car Rental System",
+  "short_name": "NTS Car Rental System",
   "description": "Car rental booking and management.",
   "start_url": "/",
   "scope": "/",

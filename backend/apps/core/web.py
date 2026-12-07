@@ -17,7 +17,7 @@ from apps.core import page_content, storage
 from apps.tenants.models import POLICY_KEYS, PlatformSettings, Tenant
 
 PAGE_CACHE_SECONDS = 60
-SUMMARY = ("NTSCARRENTAL gives car rental companies their own booking website and one system for vehicles, "
+SUMMARY = ("NTS Car Rental System gives car rental companies their own booking website and one system for vehicles, "
            "reservations, payments, customers and staff.")
 
 CENTRAL = {
@@ -26,12 +26,12 @@ CENTRAL = {
                              "rental companies."),
     "how-it-works": ("How it works", "How a rental company gets its own booking website and starts renting."),
     "pricing": ("Pricing", "Plans for car rental companies of every size."),
-    "faq": ("Frequently asked questions", "Answers about using NTSCARRENTAL for a car rental business."),
-    "feedback": ("Feedback", "Tell NTSCARRENTAL what you think of the platform."),
+    "faq": ("Frequently asked questions", "Answers about using NTS Car Rental System for a car rental business."),
+    "feedback": ("Feedback", "Tell NTS Car Rental System what you think of the platform."),
     "about": ("About us", SUMMARY),
-    "contact": ("Contact us", "Send NTSCARRENTAL a message about registering your car rental company."),
-    "legal/terms": ("Terms of Use", "The terms for using NTSCARRENTAL."),
-    "legal/privacy": ("Privacy Policy", "How NTSCARRENTAL handles personal information."),
+    "contact": ("Contact us", "Send NTS Car Rental System a message about registering your car rental company."),
+    "legal/terms": ("Terms of Use", "The terms for using NTS Car Rental System."),
+    "legal/privacy": ("Privacy Policy", "How NTS Car Rental System handles personal information."),
 }
 # Real pages that search engines should not list.
 PRIVATE = re.compile(r"^(login|forgot-password|change-password|platform(/.*)?|company(/.*)?|receipts/[^/]+|c/[^/]+"
@@ -56,7 +56,7 @@ class Meta:
     path: str | None = None  # set only for pages search engines should list
     status: int = 200
     data: dict | None = None  # structured data
-    site_name: str = "NTSCARRENTAL"  # a company's own pages carry the company's name, never the platform's
+    site_name: str = "NTS Car Rental System"  # a company's own pages carry the company's name, never the platform's
     image: str = ""
 
 
@@ -67,22 +67,22 @@ def describe(path: str) -> Meta:
         title, description = CENTRAL[path]
         data = None
         if not path:
-            data = {"@context": "https://schema.org", "@type": "Organization", "name": "NTSCARRENTAL",
+            data = {"@context": "https://schema.org", "@type": "Organization", "name": "NTS Car Rental System",
                     "url": f"{base}/", "logo": f"{base}/icon-512.png", "description": SUMMARY}
             contact = PlatformSettings.objects.values_list("contact_email", flat=True).first()
             if contact:
                 data["email"] = contact
-        return Meta(f"{title} | NTSCARRENTAL", description, f"/{path}", data=data)
+        return Meta(f"{title} | NTS Car Rental System", description, f"/{path}", data=data)
     if PRIVATE.match(path):
         company = re.match(r"rentals/([-\w]+)/", path)
         owner = company and Tenant.objects.filter(slug=company[1], status__in=Tenant.LIVE_STATUSES).first()
-        return Meta(owner.name, site_name=owner.name) if owner else Meta("NTSCARRENTAL")
+        return Meta(owner.name, site_name=owner.name) if owner else Meta("NTS Car Rental System")
     parts = path.split("/")
     if parts[0] == "rentals" and len(parts) >= 2 and re.fullmatch(r"[-a-zA-Z0-9_]+", parts[1]):
         found = _tenant(parts[1], "/".join(parts[2:]))
         if found:
             return found
-    return Meta("Page not found | NTSCARRENTAL", status=404)
+    return Meta("Page not found | NTS Car Rental System", status=404)
 
 
 def _tenant(slug: str, rest: str) -> Meta | None:
@@ -127,7 +127,7 @@ def head_tags(meta: Meta) -> str:
         return tag("meta", name="robots", content="noindex,nofollow")
     base = settings.FRONTEND_BASE_URL
     url = f"{base}{meta.path}"
-    image = meta.image or (f"{base}/og-image.jpg" if meta.site_name == "NTSCARRENTAL" else "")
+    image = meta.image or (f"{base}/og-image.jpg" if meta.site_name == "NTS Car Rental System" else "")
     tags = [
         tag("meta", name="description", content=meta.description),
         tag("link", rel="canonical", href=url),

@@ -319,10 +319,13 @@ button[aria-busy="true"]::after, a.btn[aria-busy="true"]::after { content: ""; p
 .auth-panel { background: radial-gradient(28rem 20rem at 85% 0%, rgb(255 255 255 / 0.18), transparent 70%), linear-gradient(155deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #000)); color: #fff; }
 .auth-panel:is(.x), .auth-panel { --on-panel: #fff; }
 .auth-car { --accent: #f8fafc; }
-.auth-cta { display: inline-block; border: 2px solid #fff; border-radius: .7rem; padding: .7rem 2.2rem; font-size: .8rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #fff; transition: background .2s, color .2s, transform .2s; }
-.auth-cta:hover { background: #fff; color: color-mix(in srgb, var(--accent) 85%, #000); transform: translateY(-2px); }
-.auth-ghost { display: flex; align-items: center; justify-content: center; gap: .5rem; font-size: .8rem; font-weight: 600; color: var(--color-muted); transition: color .2s; }
-.auth-ghost:hover { color: var(--accent); }
+.auth-cta { display: inline-flex; align-items: center; justify-content: center; gap: .6rem; min-width: 12rem; border: 2px solid rgb(255 255 255 / .9); border-radius: 999px; background: rgb(255 255 255 / .12); padding: .8rem 2rem; font-size: .8rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #fff; box-shadow: 0 8px 22px -10px rgb(0 0 0 / .45); backdrop-filter: blur(6px); transition: background .25s, color .25s, transform .25s, box-shadow .25s; }
+.auth-cta:hover { background: #fff; color: color-mix(in srgb, var(--accent) 85%, #000); transform: translateY(-3px); box-shadow: 0 14px 28px -12px rgb(0 0 0 / .55); }
+.auth-ghost { display: flex; width: fit-content; align-items: center; justify-content: center; gap: .55rem; margin-inline: auto; border: 1.5px solid var(--color-line); border-radius: 999px; padding: .6rem 1.4rem; font-size: .8rem; font-weight: 700; color: var(--color-soft); transition: color .2s, border-color .2s, background .2s, transform .2s; }
+.auth-ghost:hover { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); transform: translateY(-2px); }
+.google-wrap { display: flex; justify-content: center; }
+.google-wrap > div { display: flex; justify-content: center; border-radius: 999px; box-shadow: 0 6px 18px -10px rgb(0 0 0 / .35); transition: transform .2s, box-shadow .2s; }
+.google-wrap > div:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -12px rgb(0 0 0 / .45); }
 
 /* Links are never underlined. They answer the pointer instead: the colour deepens and the text lifts a little. */
 a { text-decoration: none; }

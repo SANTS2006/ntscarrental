@@ -77,7 +77,7 @@ export function useCompanyBrand(slug: string | null | undefined) {
 export function Seo({ title, description, path, noindex }: { title: string; description?: string; path?: string; noindex?: boolean }) {
   const url = path ? `${window.location.origin}${path}` : undefined
   const company = useBrandState()
-  const siteName = company ? (company.brand?.name ?? '') : 'NTSCARRENTAL'
+  const siteName = company ? (company.brand?.name ?? '') : 'NTS Car Rental System'
   const image = company ? (company.brand?.logo ?? '') : `${window.location.origin}/og-image.jpg`
   return (
     <>

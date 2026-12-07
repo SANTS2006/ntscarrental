@@ -36,7 +36,7 @@ export function CentralLayout() {
   const { user } = useAuth()
   const [openAt, setOpenAt] = useState<string | null>(null)
   const open = openAt === pathname // navigating closes the menu
-  const name = p?.platform_name ?? 'NTSCARRENTAL'
+  const name = p?.platform_name ?? 'NTS Car Rental System'
   const link = ({ isActive }: { isActive: boolean }) => `rounded-lg px-3 py-2 text-sm font-medium transition ${isActive ? 'bg-white/10 text-white' : 'text-slate-300 hover:text-white'}`
   return (
     <div className="flex min-h-screen flex-col bg-surface" onClick={secretClick}>
@@ -52,7 +52,6 @@ export function CentralLayout() {
           {user ? <SystemButton /> : <Link to="/contact" className="btn-primary btn-sm hidden sm:inline-flex">Register your company</Link>}
           <button type="button" onClick={() => setOpenAt(open ? null : pathname)} aria-expanded={open} aria-label="Menu" className="rounded-lg p-2 lg:hidden">{open ? <X size={22} /> : <Menu size={22} />}</button>
         </div>
-        <div className="progress" />
         {open && (
           <nav aria-label="Mobile" className="wrap flex flex-col gap-1 border-t border-white/10 py-3 lg:hidden">
             {[...nav, ['/about', 'About'] as const].map(([to, label]) => <NavLink key={to} end={to === '/'} to={to} className={link}>{label}</NavLink>)}
@@ -202,7 +201,7 @@ export function HomePage() {
   const { data: p } = usePlatformPublic()
   return (
     <>
-      <Seo title={`${p?.platform_name ?? 'NTSCARRENTAL'} | Car rental booking and management software`}
+      <Seo title={`${p?.platform_name ?? 'NTS Car Rental System'} | Car rental booking and management software`}
            description="Run your car rental business online: fleet, bookings, payments, branches and staff in one secure platform." path="/" />
       <section className="night overflow-hidden text-white">
         <div className="wrap grid items-center gap-10 py-16 sm:py-24 lg:grid-cols-[1.1fr_1fr]">
@@ -238,7 +237,7 @@ export function HomePage() {
 export function FeaturesPage() {
   return (
     <>
-      <Seo title="Features | NTSCARRENTAL" description="Fleet, bookings, payments, agreements, branches and payroll for car rental companies." path="/features" />
+      <Seo title="Features | NTS Car Rental System" description="Fleet, bookings, payments, agreements, branches and payroll for car rental companies." path="/features" />
       <Band eyebrow="Features" title="One system from enquiry to returned keys" intro="Each part works with the others, so a booking, its payment, its agreement and its inspection stay together." />
       <Section><FeatureGrid /></Section>
       <CallToAction />
@@ -249,7 +248,7 @@ export function FeaturesPage() {
 export function HowItWorksPage() {
   return (
     <>
-      <Seo title="How it works | NTSCARRENTAL" description="From registration to your first online booking." path="/how-it-works" />
+      <Seo title="How it works | NTS Car Rental System" description="From registration to your first online booking." path="/how-it-works" />
       <Band eyebrow="How it works" title="From registration to your first online booking" />
       <Section><Steps /></Section>
       <CallToAction />
@@ -261,7 +260,7 @@ export function PricingPage() {
   const { data, isLoading } = usePublicPlans()
   return (
     <>
-      <Seo title="Pricing | NTSCARRENTAL" description="Subscription plans for car rental companies." path="/pricing" />
+      <Seo title="Pricing | NTS Car Rental System" description="Subscription plans for car rental companies." path="/pricing" />
       <Band eyebrow="Pricing" title="Plans that grow with your fleet" />
       <Section>
         {isLoading && <Loader variant="block" />}
@@ -302,7 +301,7 @@ export function Faqs({ items }: { items: { q: string; a: string }[] }) {
 export function FaqPage() {
   return (
     <>
-      <Seo title="Frequently asked questions | NTSCARRENTAL" description="Answers about using NTSCARRENTAL for a car rental business." path="/faq" />
+      <Seo title="Frequently asked questions | NTS Car Rental System" description="Answers about using NTS Car Rental System for a car rental business." path="/faq" />
       <Band eyebrow="Support" title="Frequently asked questions" />
       <Section><Faqs items={FAQ.map(([q, a]) => ({ q, a }))} /></Section>
     </>
@@ -312,7 +311,7 @@ export function FaqPage() {
 export function AboutPage() {
   return (
     <>
-      <Seo title="About us | NTSCARRENTAL" description="About NTSCARRENTAL, the car rental booking and management platform." path="/about" />
+      <Seo title="About us | NTS Car Rental System" description="About NTS Car Rental System, the car rental booking and management platform." path="/about" />
       <Band eyebrow="About us" title="Software built for rental operators" intro="We build software that lets car rental companies run bookings, fleets, payments and staff from one secure platform." />
       <CallToAction />
     </>
@@ -321,7 +320,7 @@ export function AboutPage() {
 
 export function FeedbackPage() {
   const { data: p } = usePlatformPublic()
-  const name = p?.platform_name || 'NTSCARRENTAL'
+  const name = p?.platform_name || 'NTS Car Rental System'
   return (
     <>
       <Seo title={`Feedback | ${name}`} description={`Tell us what you think about ${name}.`} path="/feedback" />
@@ -341,7 +340,7 @@ export function ContactPage() {
   ].filter(Boolean) as { icon: typeof Mail; label: string; value: string; href: string }[]
   return (
     <>
-      <Seo title="Contact us | NTSCARRENTAL" description="Talk to us about registering your rental company." path="/contact" />
+      <Seo title="Contact us | NTS Car Rental System" description="Talk to us about registering your rental company." path="/contact" />
       <Band eyebrow="Contact" title="Talk to us" intro="Tell us about your rental company and what you need." />
       <Section>
         {cards.length > 0 && <ul className="stagger mb-10 grid gap-4 sm:grid-cols-3">
@@ -364,7 +363,7 @@ export function LegalPage() {
   const text = LEGAL_TEXT[doc ?? '']
   if (text) return (
     <>
-      <Seo title={`${title} | NTSCARRENTAL`} description={text.intro} path={`/legal/${doc}`} />
+      <Seo title={`${title} | NTS Car Rental System`} description={text.intro} path={`/legal/${doc}`} />
       <Band eyebrow="Legal" title={title} intro={`Last updated ${text.updated}`} />
       <Section>
         <article className="max-w-3xl space-y-8">

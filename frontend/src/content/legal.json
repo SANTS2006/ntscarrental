@@ -1,12 +1,12 @@
 {
   "terms": {
     "updated": "5 December 2026",
-    "intro": "These terms apply when you use NTSCARRENTAL: this website, the booking websites of the rental companies hosted on it, and the management system. By creating an account or using the service you agree to them.",
+    "intro": "These terms apply when you use NTS Car Rental System: this website, the booking websites of the rental companies hosted on it, and the management system. By creating an account or using the service you agree to them.",
     "sections": [
       {
         "heading": "Who does what",
         "text": [
-          "NTSCARRENTAL provides the software. Each rental company on the platform is an independent business: it owns its vehicles, sets its prices and policies, decides whether to rent to you and is responsible for the rental itself.",
+          "NTS Car Rental System provides the software. Each rental company on the platform is an independent business: it owns its vehicles, sets its prices and policies, decides whether to rent to you and is responsible for the rental itself.",
           "Your rental is a contract between you and the rental company. The company’s rental, cancellation, insurance and payment policies, and the agreement you sign, apply in addition to these terms."
         ]
       },
@@ -63,7 +63,7 @@
   },
   "privacy": {
     "updated": "5 December 2026",
-    "intro": "This policy explains what personal information NTSCARRENTAL handles, why, and the choices you have.",
+    "intro": "This policy explains what personal information NTS Car Rental System handles, why, and the choices you have.",
     "sections": [
       {
         "heading": "Who is responsible",

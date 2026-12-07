@@ -61,7 +61,7 @@ export function PlatformLayout() {
       { to: '/platform/audit', label: 'Audit log', icon: <History size={17} /> },
     ] },
   ]
-  return <AppShell groups={groups} brand="NTSCARRENTAL" home="/platform" accountPath="/platform/account" website="/" />
+  return <AppShell groups={groups} brand="NTS Car Rental System" home="/platform" accountPath="/platform/account" website="/" />
 }
 
 export function PlatformDashboard() {

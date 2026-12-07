@@ -15,7 +15,7 @@ const item = 'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left te
 /** `wide` keeps the name and role hidden until very wide screens, for headers that are already full. */
 export function UserMenu({ links, wide }: { links: MenuLink[]; wide?: boolean }) {
   const { user, logout, switchRole } = useAuth()
-  const { ask, toast } = useFeedback()
+  const { toast } = useFeedback()
   const navigate = useNavigate()
   const [switching, setSwitching] = useState(false)
   const [open, setOpen] = useState(false)
@@ -54,7 +54,6 @@ export function UserMenu({ links, wide }: { links: MenuLink[]; wide?: boolean })
   }
   const signOut = async () => {
     setOpen(false)
-    if (!(await ask({ title: 'Sign out?', confirmLabel: 'Sign out' }))) return
     await logout().catch(() => toast('You are still signed in: the server could not be reached. Try again.', 'error'))
   }
   return (

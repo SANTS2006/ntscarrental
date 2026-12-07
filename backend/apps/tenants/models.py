@@ -100,7 +100,7 @@ phone_validator = RegexValidator(r"^\+?[0-9]{7,15}$", "Digits only with optional
 class PlatformSettings(UUIDModel, TimeStampedModel):
     """Singleton row configured from the platform admin dashboard."""
 
-    platform_name = models.CharField(max_length=80, default="NTSCARRENTAL")
+    platform_name = models.CharField(max_length=80, default="NTS Car Rental System")
     whatsapp_number = models.CharField(max_length=16, blank=True, validators=[phone_validator])
     contact_email = models.EmailField(blank=True)
     contact_phone = models.CharField(max_length=30, blank=True)

@@ -27,7 +27,7 @@ def test_public_page_gets_search_tags_and_security_headers(client, built):
     r = client.get("/pricing")
     html = r.content.decode()
     assert r.status_code == 200
-    assert "Pricing | NTSCARRENTAL</title>" in html and "<title>x</title>" not in html and 'content="old"' not in html
+    assert "Pricing | NTS Car Rental System</title>" in html and "<title>x</title>" not in html and 'content="old"' not in html
     assert 'href="https://ntscarrental.onrender.com/pricing"' in html
     assert "frame-ancestors 'none'" in r["Content-Security-Policy"]
     assert "wss://ntscarrental.onrender.com" in r["Content-Security-Policy"]

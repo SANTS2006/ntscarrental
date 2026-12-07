@@ -103,5 +103,5 @@ def test_company_pages_carry_the_companys_name_for_search_engines(world, setting
     (tmp_path / "index.html").write_text("<html><head><title>x</title></head><body><div id=\"root\"></div></body></html>")
     settings.FRONTEND_DIST = tmp_path
     page = APIClient().get("/rentals/alpha/").content.decode()
-    assert 'content="Alpha"' in page and 'og:site_name" content="NTSCARRENTAL"' not in page
+    assert 'content="Alpha"' in page and 'og:site_name" content="NTS Car Rental System"' not in page
     assert "<title data-seo>Alpha</title>" in APIClient().get("/rentals/alpha/login").content.decode()
