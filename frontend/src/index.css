@@ -80,6 +80,10 @@
 @layer base {
   html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
   body { @apply bg-surface text-body antialiased; font-feature-settings: "cv11", "ss01"; }
+  body { overflow-x: clip; }
+  img, svg, video, canvas, iframe { max-width: 100%; }
+  h1, h2, h3, h4, p, li, td, th, label, dd, dt { overflow-wrap: anywhere; }
+  @media (max-width: 400px) { .btn-lg { padding-inline: 1.1rem; } .auth-cta { min-width: 0; padding-inline: 1.4rem; } input, select, textarea { font-size: 16px; } }
   h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   button { cursor: pointer; }
@@ -323,9 +327,9 @@ button[aria-busy="true"]::after, a.btn[aria-busy="true"]::after { content: ""; p
 .auth-cta:hover { background: #fff; color: color-mix(in srgb, var(--accent) 85%, #000); transform: translateY(-3px); box-shadow: 0 14px 28px -12px rgb(0 0 0 / .55); }
 .auth-ghost { display: flex; width: fit-content; align-items: center; justify-content: center; gap: .55rem; margin-inline: auto; border: 1.5px solid var(--color-line); border-radius: 999px; padding: .6rem 1.4rem; font-size: .8rem; font-weight: 700; color: var(--color-soft); transition: color .2s, border-color .2s, background .2s, transform .2s; }
 .auth-ghost:hover { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); transform: translateY(-2px); }
-.google-wrap { display: flex; justify-content: center; }
-.google-wrap > div { display: flex; justify-content: center; border-radius: 999px; box-shadow: 0 6px 18px -10px rgb(0 0 0 / .35); transition: transform .2s, box-shadow .2s; }
-.google-wrap > div:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -12px rgb(0 0 0 / .45); }
+.google-wrap { display: flex; justify-content: center; color-scheme: light; }
+.google-wrap > div { display: flex; justify-content: center; overflow: hidden; border-radius: 999px; background: transparent; transition: transform .2s, filter .2s; }
+.google-wrap > div:hover { transform: translateY(-2px); filter: drop-shadow(0 8px 10px rgb(0 0 0 / .28)); }
 
 /* Links are never underlined. They answer the pointer instead: the colour deepens and the text lifts a little. */
 a { text-decoration: none; }
