@@ -241,7 +241,7 @@ export function CompaniesPage() {
 }
 
 type PlanForm = Omit<Plan, 'id' | 'is_active'> & { is_active: boolean }
-const PLAN_DEFAULTS: PlanForm = { name: '', code: '', billing_period: 'monthly', price: '', currency: 'USD', trial_days: 14, max_vehicles: 10, max_branches: 1, max_staff: 5, storage_mb: 500, is_active: true }
+const PLAN_DEFAULTS: PlanForm = { name: '', code: '', billing_period: 'monthly', price: '', currency: 'SLE', trial_days: 14, max_vehicles: 10, max_branches: 1, max_staff: 5, storage_mb: 500, is_active: true }
 
 function PlanModal({ plan, onClose }: { plan: Plan | null; onClose: () => void }) {
   const qc = useQueryClient()

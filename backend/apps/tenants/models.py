@@ -76,7 +76,7 @@ class SubscriptionPlan(UUIDModel, TimeStampedModel):
     code = models.SlugField(max_length=40, unique=True)
     billing_period = models.CharField(max_length=10, choices=Period.choices, default=Period.MONTHLY)
     price = models.DecimalField(max_digits=12, decimal_places=2, default=0)
-    currency = models.CharField(max_length=3, default="USD")
+    currency = models.CharField(max_length=3, default="SLE")
     trial_days = models.PositiveIntegerField(default=0)
     max_vehicles = models.PositiveIntegerField(null=True, blank=True, help_text="Empty = unlimited")
     max_branches = models.PositiveIntegerField(null=True, blank=True)
@@ -104,7 +104,7 @@ class PlatformSettings(UUIDModel, TimeStampedModel):
     whatsapp_number = models.CharField(max_length=16, blank=True, validators=[phone_validator])
     contact_email = models.EmailField(blank=True)
     contact_phone = models.CharField(max_length=30, blank=True)
-    default_currency = models.CharField(max_length=3, default="USD")
+    default_currency = models.CharField(max_length=3, default="SLE")
     maintenance_mode = models.BooleanField(default=False)
 
     class Meta:
