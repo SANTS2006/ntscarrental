@@ -10,6 +10,7 @@ import { useFeedback } from '../../ui/feedback'
 import { ColorField } from '../../ui/ColorPicker'
 import { LogoUpload } from '../../ui/LogoUpload'
 import { POLICIES } from '../tenant/TenantSite'
+import { PhoneController } from '../../ui/PhoneField'
 
 interface Form {
   branding: { logo: string; name: string; primary_color: string; secondary_color: string; address: string; contact_email: string; contact_phone: string }
@@ -45,7 +46,7 @@ export function CompanySiteSettings() {
         <Card title="Branding and contact">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Company name" placeholder="e.g. Freetown Car Hire" required {...f.register('branding.name', { required: true })} />
-            <Field label="Phone" placeholder="+23277000000" {...f.register('branding.contact_phone')} />
+            <PhoneController control={f.control} name="branding.contact_phone" label="Phone" />
             <ColorField control={f.control} name="branding.primary_color" label="Primary colour" hint="Buttons, highlights and tints across your website and system." />
             <ColorField control={f.control} name="branding.secondary_color" label="Secondary colour" hint="Dark panels: sidebar, banners and footer." />
             <Field label="Contact email" type="email" {...f.register('branding.contact_email')} />
@@ -57,7 +58,7 @@ export function CompanySiteSettings() {
             <Field label="Headline" placeholder="e.g. Reliable cars for every journey" {...f.register('site.hero_title')} />
             <Field label="Sub-headline" placeholder="One sentence about your service" {...f.register('site.hero_subtitle')} />
             <TextArea label="About us" placeholder="Tell customers who you are" rows={5} {...f.register('site.about_text')} />
-            <Field label="WhatsApp number" placeholder="+23277123456" {...f.register('site.whatsapp_number')} />
+            <PhoneController control={f.control} name="site.whatsapp_number" label="WhatsApp number" />
             <Field label="Search engine title" placeholder="Title shown in search results" maxLength={70} {...f.register('site.seo_title')} />
             <Field label="Search engine description" placeholder="One or two sentences for search results" maxLength={160} {...f.register('site.seo_description')} />
           </div>

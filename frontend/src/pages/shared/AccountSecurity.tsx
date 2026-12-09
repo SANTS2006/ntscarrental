@@ -11,6 +11,7 @@ import { Card, Field } from '../../ui/kit'
 import { useFeedback } from '../../ui/feedback'
 import { EditableAvatar } from '../../ui/Avatar'
 import { TwoFactor } from './TwoFactor'
+import { PhoneController } from '../../ui/PhoneField'
 
 interface Me { full_name: string; phone: string; email: string; address?: string; country?: string }
 
@@ -37,7 +38,7 @@ function Profile() {
       </div>
       <form noValidate onSubmit={f.handleSubmit((v) => save.mutate(v))} className="grid gap-4 sm:grid-cols-2">
         <Field label="Full name" placeholder="e.g. Aminata Kamara" error={f.formState.errors.full_name?.message} {...f.register('full_name')} />
-        <Field label="Phone" error={f.formState.errors.phone?.message} {...f.register('phone')} />
+        <PhoneController control={f.control} name="phone" label="Phone" />
         <div className="sm:col-span-2"><button className="btn-primary" disabled={save.isPending || !me.data}>{save.isPending ? 'Saving…' : 'Save profile'}</button></div>
       </form>
     </Card>

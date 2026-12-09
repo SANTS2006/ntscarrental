@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
-import { Mail, Phone, Send, UserRound } from 'lucide-react'
+import { Mail, Send, UserRound } from 'lucide-react'
 import { z } from 'zod'
 import { api, ApiError, errorText } from '../lib/api'
 import { Alert, Field, TextArea } from './kit'
+import { PhoneController } from './PhoneField'
 
 // The same limits the server enforces.
 const schema = z.object({
@@ -23,7 +24,7 @@ const EMPTY: Values = { name: '', email: '', phone: '', subject: '', message: ''
 
 /** `to` is the public endpoint of the website the visitor is on. */
 export function ContactForm({ to, recipient, privacyPath }: { to: string; recipient: string; privacyPath: string }) {
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: EMPTY })
+  const { register, control, handleSubmit, reset, formState: { errors } } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: EMPTY })
   const send = useMutation({
     mutationFn: ({ agree: _agree, ...values }: Values) => api<{ detail: string }>(to, { method: 'POST', json: values }),
     onSuccess: () => reset(EMPTY),
@@ -45,7 +46,7 @@ export function ContactForm({ to, recipient, privacyPath }: { to: string; recipi
         <form noValidate onSubmit={handleSubmit((values) => send.mutate(values))} className="mt-5 grid gap-4 sm:grid-cols-2">
           <Field label="Your name" required autoComplete="name" maxLength={150} icon={<UserRound size={16} />} placeholder="Enter your name" error={errors.name?.message} {...register('name')} />
           <Field label="Email" type="email" required autoComplete="email" icon={<Mail size={16} />} error={errors.email?.message} {...register('email')} />
-          <Field label="Phone (optional)" type="tel" autoComplete="tel" maxLength={30} icon={<Phone size={16} />} error={errors.phone?.message} {...register('phone')} />
+          <PhoneController control={control} name="phone" label="Phone (optional)" />
           <Field label="Subject" required maxLength={150} placeholder="What is this about?" error={errors.subject?.message} {...register('subject')} />
           <TextArea className="sm:col-span-2" label="Message" required rows={6} maxLength={3000} placeholder="Write your message" error={errors.message?.message} {...register('message')} />
           {/* Left empty by people; only automated programs fill it in. */}

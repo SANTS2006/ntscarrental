@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowRight, Globe, KeyRound, Lock, Mail, Phone, User } from 'lucide-react'
+import { ArrowRight, Globe, KeyRound, Lock, Mail, User } from 'lucide-react'
 import { api, ApiError, setTenantSlug, errorText } from '../../lib/api'
 import { useAuth, websiteOf } from '../../lib/auth'
 import { Seo, useCompanyBrand, usePlatformPublic, useTenantSite } from '../../lib/site'
@@ -12,6 +12,7 @@ import { GoogleButton } from '../../ui/GoogleButton'
 import { Car3D } from '../../ui/Car3D'
 import { ThemeToggle } from '../../ui/ThemeToggle'
 import { Alert, Field } from '../../ui/kit'
+import { PhoneController } from '../../ui/PhoneField'
 
 interface Side { title: string; text: string; to: string; label: string }
 
@@ -227,7 +228,7 @@ export function RegisterPage() {
       <form onSubmit={onSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
         <Field className="sm:col-span-2" icon={<User size={17} />} label="Full name" placeholder="e.g. Aminata Kamara" autoComplete="name" error={e.full_name?.message} {...f.register('full_name')} />
         <Field className="sm:col-span-2" icon={<Mail size={17} />} label="Email" type="email" autoComplete="email" error={e.email?.message} {...f.register('email')} />
-        <Field icon={<Phone size={17} />} label="Phone" autoComplete="tel" placeholder="+23277000000" error={e.phone?.message} {...f.register('phone')} />
+        <PhoneController control={f.control} name="phone" label="Phone" required />
         <Field icon={<Globe size={17} />} label="Country code" placeholder="SL" maxLength={2} error={e.country?.message} {...f.register('country')} />
         <Field icon={<Lock size={17} />} label="Password" type="password" autoComplete="new-password" error={e.password?.message} {...f.register('password')} />
         <Field icon={<Lock size={17} />} label="Confirm password" placeholder="Repeat the password" type="password" autoComplete="new-password" error={e.confirm_password?.message} {...f.register('confirm_password')} />

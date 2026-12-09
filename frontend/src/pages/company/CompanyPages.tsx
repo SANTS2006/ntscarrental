@@ -14,6 +14,7 @@ import { Modal, useFeedback } from '../../ui/feedback'
 import { useSlice } from '../../ui/lists'
 import { DataTable } from '../../ui/table'
 import { StaffRoles, type HeldRole } from './StaffRoles'
+import { PhoneController } from '../../ui/PhoneField'
 
 interface Branch { id: string; name: string; code: string; city: string; country: string; address?: string; phone?: string; is_active: boolean; manager: string | null; manager_name: string | null; staff_count: number }
 interface Staff { id: string; email: string; full_name: string; phone: string; role: string; branch: string | null; branch_name: string | null; is_active: boolean; must_change_password: boolean; employment_id: string; employment_date: string | null; extra_permissions: string[]; other_roles: HeldRole[] }
@@ -54,7 +55,7 @@ function BranchForm({ branch, onClose }: { branch: Branch | null; onClose: () =>
         <Field label="City" placeholder="e.g. Freetown" required error={e.city?.message} {...f.register('city')} />
         <Field label="Country code" required maxLength={2} placeholder="SL" error={e.country?.message} {...f.register('country')} />
         <Field label="Address" placeholder="Street, area and town" {...f.register('address')} />
-        <Field label="Phone" placeholder="+23277000000" {...f.register('phone')} />
+        <PhoneController control={f.control} name="phone" label="Phone" />
         <div className="flex justify-end gap-2 sm:col-span-2">
           <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
           <button className="btn-primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : branch ? 'Save branch' : 'Create branch'}</button>
@@ -163,7 +164,7 @@ function StaffForm({ member, me, onClose }: { member: Staff | null; me: User; on
       <form noValidate onSubmit={f.handleSubmit((v) => save.mutate(v))} className="grid gap-4 sm:grid-cols-2">
         <Field label="Full name" placeholder="e.g. Aminata Kamara" required error={e.full_name?.message} {...f.register('full_name')} />
         <Field label="Email" type="email" required disabled={!!member} error={e.email?.message} {...f.register('email')} />
-        <Field label="Phone" required placeholder="+23277000000" error={e.phone?.message} {...f.register('phone')} />
+        <PhoneController control={f.control} name="phone" label="Phone" required />
         {several && <p className="text-sm text-muted sm:col-span-2">This person has more than one role. Change them with the Roles button.</p>}
         {!several && <Select label="Role" required error={e.role?.message} {...f.register('role')}><option value="">Select a role</option>{roles.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}</Select>}
         {!several && isAdmin && !COMPANY_WIDE.has(role) && (

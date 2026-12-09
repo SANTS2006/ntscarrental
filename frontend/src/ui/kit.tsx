@@ -5,7 +5,7 @@ import { words } from './format'
 
 type FieldBase = { label: ReactNode; error?: string; hint?: ReactNode; className?: string }
 
-function Frame({ label, error, hint, className = '', id, required, children }: FieldBase & { id: string; required?: boolean; children: ReactNode }) {
+export function Frame({ label, error, hint, className = '', id, required, children }: FieldBase & { id: string; required?: boolean; children: ReactNode }) {
   return (
     <div className={`field ${className}`}>
       <label htmlFor={id} className="label">{label}{required && <span className="text-red-500"> *</span>}</label>

@@ -10,6 +10,7 @@ import { Alert, Badge, Card, Empty, Field, PageHeader, Pager, SearchBox } from '
 import { Modal, useFeedback } from '../../ui/feedback'
 import { PAGE_SIZE, usePage } from '../../ui/lists'
 import { DataTable } from '../../ui/table'
+import { PhoneController } from '../../ui/PhoneField'
 
 interface Customer { id: string; email: string; full_name: string; phone: string; is_email_verified: boolean; licence_number: string; licence_expiry: string | null; pending_documents: number }
 interface Doc { id: string; doc_type: string; status: string; review_note: string }
@@ -76,7 +77,7 @@ function Register({ onClose }: { onClose: () => void }) {
       <form noValidate onSubmit={f.handleSubmit((v) => create.mutate(v))} className="grid gap-4 sm:grid-cols-2">
         <Field label="Full name" placeholder="e.g. Aminata Kamara" required error={e.full_name?.message} {...f.register('full_name')} />
         <Field label="Email" type="email" required error={e.email?.message} {...f.register('email')} />
-        <Field label="Phone" required placeholder="+23277000000" error={e.phone?.message} {...f.register('phone')} />
+        <PhoneController control={f.control} name="phone" label="Phone" required />
         <Field label="Country code" required maxLength={2} placeholder="SL" error={e.country?.message} {...f.register('country')} />
         <button disabled={create.isPending} className="btn-primary sm:col-span-2">{create.isPending ? 'Saving…' : 'Register customer'}</button>
       </form>

@@ -17,6 +17,7 @@ import { useFeedback } from '../../ui/feedback'
 import { PAGE_SIZE, usePage } from '../../ui/lists'
 import { DataTable } from '../../ui/table'
 import { Agreements } from '../tenant/Agreements'
+import { PhoneController } from '../../ui/PhoneField'
 
 interface Payment { id: string; reference: string; reservation_reference: string; method: string; status: string; currency: string; amount: string; created_at: string; receipt_id: string | null }
 interface Rcpt { id: string; number: string; content: { amount: string; currency: string; reservation: string; paid_at: string } }
@@ -102,7 +103,7 @@ export function AccountDocuments() {
           <Field label="Country of issue" maxLength={2} placeholder="SL" error={e.licence_country?.message} {...f.register('licence_country')} />
           <Field label="Licence class" placeholder="e.g. B" {...f.register('licence_class')} />
           <Field label="Emergency contact name" placeholder="e.g. Ibrahim Sesay" {...f.register('emergency_contact_name')} />
-          <Field label="Emergency contact phone" placeholder="+23277000000" {...f.register('emergency_contact_phone')} />
+          <PhoneController control={f.control} name="emergency_contact_phone" label="Emergency contact phone" />
           <div className="sm:col-span-2"><button className="btn-primary" disabled={save.isPending || !me.data}>{save.isPending ? 'Saving…' : 'Save details'}</button></div>
         </form>
       </Card>

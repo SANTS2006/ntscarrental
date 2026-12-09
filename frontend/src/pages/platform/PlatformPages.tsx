@@ -19,6 +19,7 @@ import { Modal, useFeedback } from '../../ui/feedback'
 import { PAGE_SIZE, usePage } from '../../ui/lists'
 import { AppShell, type NavGroup } from '../../ui/shell'
 import { DataTable } from '../../ui/table'
+import { PhoneController } from '../../ui/PhoneField'
 
 interface Tenant {
   id: string; name: string; slug: string; status: 'trial' | 'active' | 'suspended'; country: string
@@ -142,7 +143,7 @@ function NewCompany({ onClose }: { onClose: () => void }) {
         <Field label="URL name" placeholder="Generated if empty" error={e.slug?.message} {...f.register('slug')} />
         <Field label="Administrator full name" placeholder="e.g. Aminata Kamara" required error={e.admin_full_name?.message} {...f.register('admin_full_name')} />
         <Field label="Administrator email" type="email" required error={e.admin_email?.message} {...f.register('admin_email')} />
-        <Field label="Administrator phone" required placeholder="+23277000000" error={e.admin_phone?.message} {...f.register('admin_phone')} />
+        <PhoneController control={f.control} name="admin_phone" label="Administrator phone" required />
         <Field label="Country code" required placeholder="SL" maxLength={2} error={e.country?.message} {...f.register('country')} />
         <Field label="Business address" placeholder="Street, area and town" {...f.register('address')} />
         <Field label="Registration number" placeholder="Business registration number" {...f.register('registration_number')} />
@@ -175,7 +176,7 @@ function EditCompany({ tenant, onClose }: { tenant: Tenant; onClose: () => void 
         <Field label="Company name" placeholder="e.g. Freetown Car Hire" required {...f.register('name')} />
         <Field label="Country code" placeholder="SL" required maxLength={2} {...f.register('country')} />
         <Field label="Contact email" type="email" {...f.register('contact_email')} />
-        <Field label="Contact phone" {...f.register('contact_phone')} />
+        <PhoneController control={f.control} name="contact_phone" label="Contact phone" />
         <Field label="Business address" placeholder="Street, area and town" {...f.register('address')} />
         <Field label="Registration number" placeholder="Business registration number" {...f.register('registration_number')} />
         <ColorField control={f.control} name="primary_color" label="Primary colour" />
@@ -319,8 +320,8 @@ export function PlatformSettingsPage() {
         <form onSubmit={f.handleSubmit((v) => m.mutate(v))} className="grid gap-4">
           <Field label="Platform name" required {...f.register('platform_name')} />
           <Field label="Contact email" type="email" {...f.register('contact_email')} />
-          <Field label="Contact phone" {...f.register('contact_phone')} />
-          <Field label="WhatsApp number" placeholder="+23277123456" hint="Digits with an optional leading +." {...f.register('whatsapp_number')} />
+          <PhoneController control={f.control} name="contact_phone" label="Contact phone" />
+        <PhoneController control={f.control} name="whatsapp_number" label="WhatsApp number" hint="Used for the chat button on the website." />
           <Field label="Currency for new companies" maxLength={3} required hint="Three letters, such as SLE or USD. Each company can change its own." {...f.register('default_currency')} />
           <label className="check"><input type="checkbox" {...f.register('maintenance_mode')} />Maintenance mode: only you can use the system until you turn this off</label>
           <button disabled={m.isPending} className="btn-primary">{m.isPending ? 'Saving…' : 'Save settings'}</button>

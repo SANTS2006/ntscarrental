@@ -12,6 +12,7 @@ import { inkOn, money, words } from '../../ui/format'
 import { Alert, Badge, Empty, Field, Select, TextArea } from '../../ui/kit'
 import { Loader } from '../../ui/Loader'
 import { PageBand } from './TenantSite'
+import { PhoneController } from '../../ui/PhoneField'
 
 export interface PublicService { id: string; name: string; description: string; price: string | null; price_unit: string; terms: string; image_url: string; is_available: boolean }
 interface CatalogueVehicle { id: string; name: string; category: string; seats: number; transmission: string; fuel_type: string; daily_rate: string; weekly_rate: string | null; security_deposit: string; images: { url: string }[] }
@@ -49,7 +50,7 @@ function EnquiryForm({ path, extra, booking }: { path: string; extra?: Record<st
     <form noValidate onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
       {field('Your name *', 'name', { autoComplete: 'name' })}
       {field('Email *', 'email', { type: 'email', autoComplete: 'email' })}
-      {field('Phone *', 'phone', { placeholder: '+23277000000', autoComplete: 'tel' })}
+      <PhoneController control={f.control} name="phone" label="Phone" required />
       {!booking && <Select label="Occasion *" error={e.event_type?.message} {...f.register('event_type')}><option value="">Select</option>{EVENTS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>}
       {field(booking ? 'Date you need it *' : 'Event date *', 'event_date', { type: 'date' })}
       {field('How long', 'duration', { placeholder: 'e.g. 3 days' })}
