@@ -17,13 +17,13 @@ from apps.accounts.models import Role, User
 from apps.accounts.rbac import has_perm
 from apps.audit import services as audit
 from apps.branches.models import Branch
-from apps.core.permissions import CustomerEmailVerified, PasswordChangeNotRequired
+from apps.core.permissions import CustomerEmailVerified, PasswordChangeNotRequired, plan_feature
 from apps.rentals import pdf
 
 from . import services
 from .models import PayrollItem, PayrollRun, SalaryComponent, SalaryStructure
 
-BASE = [IsAuthenticated, PasswordChangeNotRequired, CustomerEmailVerified]
+BASE = [IsAuthenticated, PasswordChangeNotRequired, CustomerEmailVerified, plan_feature("payroll")]
 
 
 def _employee_user(request):

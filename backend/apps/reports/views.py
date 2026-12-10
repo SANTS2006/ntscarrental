@@ -15,7 +15,7 @@ from apps.accounts.models import Role
 from apps.accounts.rbac import has_perm
 from apps.audit import services as audit
 from apps.branches.models import Branch
-from apps.core.permissions import CustomerEmailVerified, PasswordChangeNotRequired
+from apps.core.permissions import CustomerEmailVerified, PasswordChangeNotRequired, plan_feature
 from apps.fleet.services import tenant_zone
 from apps.payments import shifts
 from apps.payments.models import CashierShift, Refund, ShiftEntry
@@ -24,7 +24,7 @@ from apps.reservations.models import Reservation
 from . import export, library, metrics, schedules
 from .models import ReportSchedule
 
-BASE = [IsAuthenticated, PasswordChangeNotRequired, CustomerEmailVerified]
+BASE = [IsAuthenticated, PasswordChangeNotRequired, CustomerEmailVerified, plan_feature("reports")]
 
 
 def _staff(request):

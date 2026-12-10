@@ -14,12 +14,14 @@ interface Withdrawal {
   method: string; destination: string; external_reference: string; purpose: string; status: string
   made_by_name: string; reversed_by_name: string; reversed_at: string | null; reversal_reason: string; created_at: string
 }
-interface Balance { currency: string; total_paid: string; refunded: string; withdrawn: string; available: string }
+interface Balance { currency: string; total_paid?: string; refunded?: string; received?: string; withdrawn: string; available: string }
 const METHODS = ['bank', 'mobile_money', 'cash', 'other']
 
-export function WithdrawalsPage() {
+/** A company's own withdrawals, or (platform) the platform administrator's withdrawals of subscription money. */
+export function WithdrawalsPage({ platform = false }: { platform?: boolean }) {
   const { user } = useAuth()
-  const allowed = !!user?.permissions.includes('withdrawals.manage')
+  const base = platform ? '/platform/withdrawals' : '/withdrawals'
+  const allowed = platform ? user?.role === 'platform_admin' : !!user?.permissions.includes('withdrawals.manage')
   const { ask, toast } = useFeedback()
   const qc = useQueryClient()
   const [term, setTerm] = useState('')
@@ -28,16 +30,16 @@ export function WithdrawalsPage() {
   if (status) params.set('status', status)
   const search = useDeferredValue(term.trim())
   if (search) params.set('search', search)
-  const bal = useQuery({ queryKey: ['wd-balance'], queryFn: () => api<Balance>('/withdrawals/balance/'), enabled: allowed })
-  const q = usePage<Withdrawal>(['withdrawals'], `/withdrawals/?${params}`)
-  const refresh = () => { qc.invalidateQueries({ queryKey: ['withdrawals'] }); qc.invalidateQueries({ queryKey: ['wd-balance'] }) }
+  const bal = useQuery({ queryKey: ['wd-balance', platform], queryFn: () => api<Balance>(`${base}/balance/`), enabled: allowed })
+  const q = usePage<Withdrawal>(['withdrawals', platform], `${base}/?${params}`)
+  const refresh = () => { qc.invalidateQueries({ queryKey: ['withdrawals'] }); qc.invalidateQueries({ queryKey: ['wd-balance', platform] }) }
   const onError = (e: unknown) => toast(errorText(e), 'error')
   const make = useMutation({
-    mutationFn: (v: Record<string, string>) => api('/withdrawals/', { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, json: v }),
+    mutationFn: (v: Record<string, string>) => api(`${base}/`, { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, json: v }),
     onSuccess: () => { toast('Withdrawal recorded.'); refresh() }, onError,
   })
   const reverse = useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) => api(`/withdrawals/${id}/reverse/`, { method: 'POST', json: { reason } }),
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => api(`${base}/${id}/reverse/`, { method: 'POST', json: { reason } }),
     onSuccess: () => { toast('Withdrawal reversed. The money is available again.'); refresh() }, onError,
   })
   const withdraw = async () => {
@@ -62,15 +64,17 @@ export function WithdrawalsPage() {
   const b = bal.data
   return (
     <>
-      <PageHeader title="Withdrawals" description="Take out money customers have paid to the system. Every withdrawal is recorded and cannot be deleted."
+      <PageHeader title="Withdrawals" description={platform ? "Take out the subscription money companies have paid the platform. This never includes a company's own money. Every withdrawal is recorded and cannot be deleted." : "Take out money customers have paid to the system. Every withdrawal is recorded and cannot be deleted."}
                   actions={<button type="button" className="btn-primary" disabled={!b || Number(b.available) <= 0} onClick={withdraw}><ArrowUpRight size={16} />Withdraw</button>} />
       {bal.isError && <Alert tone="error">{errorText(bal.error)}</Alert>}
       {b && (
         <div className="mb-5">
           <StatGrid>
             <Stat label="Available" value={money(b.available, b.currency)} tone="dark" icon={<Landmark size={18} />} />
-            <Stat label="Rental money received" value={money(b.total_paid, b.currency)} hint="Security deposits are held for customers and not included" />
-            <Stat label="Refunded" value={money(b.refunded, b.currency)} />
+            {platform
+              ? <Stat label="Subscription payments received" value={money(b.received, b.currency)} hint="Paid by companies for their plans" />
+              : <Stat label="Rental money received" value={money(b.total_paid, b.currency)} hint="Security deposits are held for customers and not included" />}
+            {!platform && <Stat label="Refunded" value={money(b.refunded, b.currency)} />}
             <Stat label="Withdrawn" value={money(b.withdrawn, b.currency)} />
           </StatGrid>
         </div>
@@ -93,3 +97,5 @@ export function WithdrawalsPage() {
     </>
   )
 }
+
+export const PlatformWithdrawalsPage = () => <WithdrawalsPage platform />

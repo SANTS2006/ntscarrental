@@ -91,3 +91,23 @@ class PermissionRequired(permissions.BasePermission):
         code = getattr(view, "permission_map", {}).get(getattr(view, "action", None)) or getattr(
             view, "required_permission", None)
         return bool(code) and has_perm(request.user, code)
+
+
+# Plan features the platform administrator can switch on or off per plan. A plan that does not mention a feature
+# keeps it on, so existing plans lose nothing.
+PLAN_FEATURES = {"payroll": "Payroll and payslips", "reports": "Reports and exports"}
+
+
+def plan_feature(key: str):
+    class _Feature(permissions.BasePermission):
+        message = "Your plan does not include this feature. Upgrade your plan to use it."
+
+        def has_permission(self, request, view):
+            user = request.user
+            tenant = getattr(user, "tenant", None) if user and user.is_authenticated else None
+            if tenant is None or tenant.plan is None:
+                return True
+            return tenant.plan.features.get(key, True) is not False
+
+    _Feature.__name__ = f"PlanFeature_{key}"
+    return _Feature

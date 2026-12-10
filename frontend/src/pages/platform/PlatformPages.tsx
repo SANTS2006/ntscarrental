@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate } from 'react-router-dom'
-import { Activity, Building2, CalendarDays, Car, DatabaseBackup, ExternalLink, History, LayoutDashboard, Layers, Mail, Plus, ReceiptText, Settings, ShieldAlert, ThumbsUp, Users } from 'lucide-react'
+import { Landmark, Activity, Building2, CalendarDays, Car, DatabaseBackup, ExternalLink, History, LayoutDashboard, Layers, Mail, Plus, ReceiptText, Settings, ShieldAlert, ThumbsUp, Users } from 'lucide-react'
 import { api, ApiError, errorText } from '../../lib/api'
 import { fetchAll } from '../../lib/paging'
 import { useAuth } from '../../lib/auth'
@@ -37,7 +37,7 @@ interface Dashboard {
   security: { failed_logins_24h: number }
   subscription_revenue: { currency: string; total: string }[]
 }
-interface Plan { id: string; name: string; code: string; billing_period: string; price: string; currency: string; trial_days: number; max_vehicles: number; max_branches: number; max_staff: number; storage_mb: number; is_active: boolean; lifecycle?: 'active' | 'inactive' | 'archived'; description?: string }
+interface Plan { id: string; name: string; code: string; billing_period: string; price: string; currency: string; trial_days: number; max_vehicles: number; max_branches: number; max_staff: number; storage_mb: number; is_active: boolean; lifecycle?: 'active' | 'inactive' | 'archived'; description?: string; features?: Record<string, boolean> }
 
 export function PlatformLayout() {
   const { user } = useAuth()
@@ -52,6 +52,7 @@ export function PlatformLayout() {
       { to: '/platform/companies', label: 'Companies', icon: <Building2 size={17} /> },
       { to: '/platform/plans', label: 'Plans', icon: <Layers size={17} /> },
       { to: '/platform/billing', label: 'Billing', icon: <ReceiptText size={17} /> },
+      { to: '/platform/withdrawals', label: 'Revenue withdrawals', icon: <Landmark size={17} /> },
       { to: '/platform/messages', label: 'Messages', icon: <Mail size={17} />, count: unread },
       { to: '/platform/feedback', label: 'Feedback', icon: <ThumbsUp size={17} />, count: unreadFeedback },
     ] },
@@ -250,12 +251,12 @@ export function CompaniesPage() {
 }
 
 type PlanForm = Omit<Plan, 'id' | 'is_active'> & { is_active: boolean }
-const PLAN_DEFAULTS: PlanForm = { name: '', code: '', billing_period: 'monthly', price: '', currency: 'SLE', trial_days: 14, max_vehicles: 10, max_branches: 1, max_staff: 5, storage_mb: 500, is_active: true }
+const PLAN_DEFAULTS: PlanForm = { name: '', code: '', billing_period: 'monthly', price: '', currency: 'SLE', trial_days: 14, max_vehicles: 10, max_branches: 1, max_staff: 5, storage_mb: 500, is_active: true, features: { payroll: true, reports: true } }
 
 function PlanModal({ plan, onClose }: { plan: Plan | null; onClose: () => void }) {
   const qc = useQueryClient()
   const { toast } = useFeedback()
-  const f = useForm<PlanForm>({ defaultValues: plan ?? PLAN_DEFAULTS })
+  const f = useForm<PlanForm>({ defaultValues: plan ? { ...plan, features: { payroll: true, reports: true, ...plan.features } } : PLAN_DEFAULTS })
   const { ask } = useFeedback()
   const save = useMutation({
     mutationFn: async (v: PlanForm) => {
@@ -293,6 +294,12 @@ function PlanModal({ plan, onClose }: { plan: Plan | null; onClose: () => void }
         {num('Maximum branches', 'max_branches')}
         {num('Maximum staff', 'max_staff')}
         {num('Storage (MB)', 'storage_mb')}
+        <fieldset className="sm:col-span-2"><legend className="label">Features included</legend>
+          <div className="mt-1 flex flex-wrap gap-x-6 gap-y-2">
+            <label className="check"><input type="checkbox" {...f.register('features.payroll')} />Payroll and payslips</label>
+            <label className="check"><input type="checkbox" {...f.register('features.reports')} />Reports and exports</label>
+          </div>
+        </fieldset>
         <label className="check sm:col-span-2"><input type="checkbox" {...f.register('is_active')} />Offer this plan</label>
         <button disabled={save.isPending} className="btn-primary sm:col-span-2">{save.isPending ? 'Saving…' : 'Save plan'}</button>
       </form>

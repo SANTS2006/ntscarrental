@@ -95,3 +95,18 @@ def test_company_suspend_delete_restore_with_history_and_public_codes(platform_c
     assert platform_client.post(base + "reactivate/", {}, format="json").status_code == 200
     assert CompanyStatusHistory.objects.filter(tenant=t).count() == 4
     assert len(platform_client.get(base + "history/").data) == 4
+
+
+def test_plan_feature_switch_blocks_direct_api_calls(db):
+    from apps.accounts.models import Role
+    from apps.fleet.tests.test_fleet import client
+    from apps.tenants.tests.test_auto_suspension import staff
+
+    plan = mk_plan("feat", features={"payroll": False})
+    t = mk_tenant("featco", plan)
+    admin = staff(t, Role.COMPANY_ADMIN, "fa@x.test")
+    blocked = client(admin).get("/api/v1/payroll/runs/")
+    assert blocked.status_code == 403 and "plan" in str(blocked.data).lower()
+    plan.features = {}
+    plan.save()
+    assert client(admin).get("/api/v1/payroll/runs/").status_code != 403

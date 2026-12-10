@@ -5,6 +5,7 @@ from . import views
 
 router = SimpleRouter()
 router.register("invoices", views.PlatformInvoiceViewSet, basename="platform-invoice")
+router.register("withdrawals", views.PlatformWithdrawalViewSet, basename="platform-withdrawal")
 
 platform_urlpatterns = router.urls
 company_urlpatterns = [

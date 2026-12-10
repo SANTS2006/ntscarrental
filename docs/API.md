@@ -123,3 +123,13 @@ then `{"type":"notification","data":...}`. Reconnect with a fresh token when clo
   `GET /platform/tenants/<id>/history/`. A deleted company comes back suspended
 - `GET /public/tenants/<slug>/` answers 403 `tenant_suspended` or 410 `tenant_deleted` so the website can show the
   right page
+
+## Platform revenue withdrawals (platform administrator only)
+- `GET /platform/withdrawals/balance/`: subscription payments received minus completed withdrawals
+- `GET /platform/withdrawals/`, `POST /platform/withdrawals/` `{amount, method, destination, reference?, purpose?}`,
+  `POST /platform/withdrawals/<id>/reverse/` `{reason}`. Separate from a company's `/withdrawals/`: neither reads
+  or changes the other. The system records a payout made outside it; it does not send money
+
+## Plan features
+`features` on a plan switches `payroll` and `reports` off for its companies (403 on direct API calls). A feature a
+plan does not mention stays on.

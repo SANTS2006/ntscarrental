@@ -17,7 +17,10 @@ from apps.payments import gateway
 from apps.tenants.models import SubscriptionPlan, Tenant
 from apps.tenants.views import PLATFORM_ONLY, CompanyAdminView
 
-from . import limits, services
+from apps.core import idempotency
+
+from . import limits, revenue, services
+from .models import PlatformWithdrawal
 from .models import SubscriptionInvoice as Invoice
 
 
@@ -132,3 +135,49 @@ class PlatformInvoiceViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, v
         audit.record("subscription.invoice_voided", request=request, tenant=invoice.tenant, resource=invoice)
         invoice.refresh_from_db()
         return Response(InvoiceSerializer(invoice).data)
+
+
+class PlatformWithdrawalSerializer(serializers.ModelSerializer):
+    made_by_name = serializers.CharField(source="made_by.full_name", read_only=True, default="")
+    reversed_by_name = serializers.CharField(source="reversed_by.full_name", read_only=True, default="")
+
+    class Meta:
+        model = PlatformWithdrawal
+        fields = ["id", "reference", "currency", "amount", "balance_before", "balance_after", "method", "destination",
+                  "external_reference", "purpose", "status", "made_by_name", "reversed_by_name", "reversed_at",
+                  "reversal_reason", "created_at"]
+        read_only_fields = fields
+
+
+class PlatformWithdrawalViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    """Platform administrator only: withdraw the subscription money the platform has received."""
+
+    permission_classes = PLATFORM_ONLY
+    throttle_classes = [UserRateThrottle, SensitiveWriteThrottle]
+    serializer_class = PlatformWithdrawalSerializer
+    queryset = PlatformWithdrawal.objects.select_related("made_by", "reversed_by")
+    filterset_fields = ["status", "method"]
+
+    def create(self, request):
+        d = request.data
+        try:
+            w, created = revenue.withdraw(request=request, actor=request.user, amount=d.get("amount"),
+                                          method=d.get("method"), destination=d.get("destination", ""),
+                                          external_reference=d.get("reference", ""), purpose=d.get("purpose", ""),
+                                          idempotency_key=idempotency.key_from(request))
+        except revenue.RevenueError as exc:
+            raise ValidationError({"detail": str(exc)})
+        return Response(PlatformWithdrawalSerializer(w).data, status=status.HTTP_201_CREATED if created else 200)
+
+    @action(detail=False, methods=["get"])
+    def balance(self, request):
+        return Response({k: str(v) if k != "currency" else v for k, v in revenue.balance().items()})
+
+    @action(detail=True, methods=["post"])
+    def reverse(self, request, pk=None):
+        try:
+            w = revenue.reverse(request=request, actor=request.user, withdrawal=self.get_object(),
+                                reason=request.data.get("reason", ""))
+        except revenue.RevenueError as exc:
+            raise ValidationError({"detail": str(exc)})
+        return Response(PlatformWithdrawalSerializer(w).data)

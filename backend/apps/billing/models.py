@@ -67,3 +67,36 @@ class StoredFile(UUIDModel, TimeStampedModel):
     tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="+", db_index=True)
     public_id = models.CharField(max_length=255, unique=True)
     size = models.PositiveBigIntegerField()
+
+
+class PlatformWithdrawal(UUIDModel, TimeStampedModel):
+    """Money the platform takes out of the subscription payments it has received. Separate from every company's own
+    money: nothing here reads or changes a company's withdrawals. Rows are never deleted."""
+
+    class Status(models.TextChoices):
+        COMPLETED = "completed", "Completed"
+        REVERSED = "reversed", "Reversed"
+
+    reference = models.CharField(max_length=30, unique=True)
+    currency = models.CharField(max_length=3)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    balance_before = models.DecimalField(max_digits=12, decimal_places=2)
+    balance_after = models.DecimalField(max_digits=12, decimal_places=2)
+    method = models.CharField(max_length=14)
+    destination = models.CharField(max_length=150)
+    external_reference = models.CharField(max_length=100, blank=True)
+    purpose = models.CharField(max_length=300, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.COMPLETED, db_index=True)
+    made_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    reversed_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    reversed_at = models.DateTimeField(null=True, blank=True)
+    reversal_reason = models.CharField(max_length=300, blank=True)
+    idempotency_key = models.CharField(max_length=64, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="platform_withdrawal_positive"),
+            models.UniqueConstraint(fields=["made_by", "idempotency_key"], condition=~models.Q(idempotency_key=""),
+                                    name="platform_withdrawal_idem_unique"),
+        ]
