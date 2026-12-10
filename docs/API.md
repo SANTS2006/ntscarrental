@@ -109,3 +109,17 @@ then `{"type":"notification","data":...}`. Reconnect with a fresh token when clo
 - `POST /withdrawals/` `{amount, method (bank|mobile_money|cash|other), destination, reference?, purpose?}`: refused
   above the available balance
 - `POST /withdrawals/<id>/reverse/` `{reason}`: the record stays, the money becomes available again
+
+## Plan and company lifecycle (platform administrator)
+- `PATCH /platform/plans/<id>/`: a change to price, currency or billing period needs `reason` (and optional
+  `effective_date`); when companies are on the plan it answers 409 `confirm_subscribers` until the request is
+  repeated with `confirm_subscribers: true`. Every change is kept in the plan's price history; issued invoices keep
+  their amount
+- `POST /platform/plans/<id>/archive/` and `/restore/`; `DELETE /platform/plans/<id>/` only for a plan that was never
+  used (otherwise 400, archive it); `GET /platform/plans/<id>/details/` (subscribers, revenue, price history)
+- `POST /platform/plans/<id>/migrate/` `{to_plan}` previews, `{to_plan, confirm: true}` moves the companies; refused
+  while any company has more than the new plan allows
+- `POST /platform/tenants/<id>/suspend|reactivate|delete|restore/` (`reason` required for suspend and delete);
+  `GET /platform/tenants/<id>/history/`. A deleted company comes back suspended
+- `GET /public/tenants/<slug>/` answers 403 `tenant_suspended` or 410 `tenant_deleted` so the website can show the
+  right page

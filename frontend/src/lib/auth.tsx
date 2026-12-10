@@ -12,6 +12,8 @@ export interface User {
   tenant_slug: string | null
   is_email_verified: boolean
   must_change_password: boolean
+  /** Suspended for an unpaid plan: only the billing page works until it is paid. */
+  billing_only?: boolean
   permissions: string[] // UI hints only; the server enforces every permission
   can_manage_backups: boolean
   /** Every role held, the one in use first. Empty for customers and the platform administrator. */

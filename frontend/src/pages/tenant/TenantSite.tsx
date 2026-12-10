@@ -3,7 +3,8 @@ import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext, useP
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, Mail, MapPin, Menu, MessageCircle, Phone, Search, UserCog, X } from 'lucide-react'
 import { Seo, useCompanyBrand, useTenantSite, type TenantSiteData } from '../../lib/site'
-import { api, setTenantSlug } from '../../lib/api'
+import { api, ApiError, setTenantSlug } from '../../lib/api'
+import { UnavailablePage } from '../../ui/Unavailable'
 import { useAuth } from '../../lib/auth'
 import { NotificationBell } from '../../lib/NotificationBell'
 import { ThemeToggle } from '../../ui/ThemeToggle'
@@ -41,6 +42,9 @@ export function TenantLayout() {
   const open = openAt === pathname
   useCompanyBrand(slug)
   if (q.isLoading) return <div className="wrap py-16"><Loader variant="page" /></div>
+  if (q.error instanceof ApiError && (q.error.code === 'tenant_suspended' || q.error.code === 'tenant_deleted')) {
+    return <UnavailablePage kind={q.error.code === 'tenant_deleted' ? 'deleted' : 'suspended'} />
+  }
   if (q.isError || !q.data) {
     return <main className="grid min-h-screen place-items-center"><Seo title="Company not found" noindex /><Empty title="This company website is not available." action={<Link to="/" className="btn-primary">Go to the platform</Link>} /></main>
   }

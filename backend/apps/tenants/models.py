@@ -14,6 +14,7 @@ class Tenant(UUIDModel, TimeStampedModel):
         TRIAL = "trial", "Trial"
         ACTIVE = "active", "Active"
         SUSPENDED = "suspended", "Suspended"
+        DELETED = "deleted", "Deleted"
 
     LIVE_STATUSES = (Status.TRIAL, Status.ACTIVE)
 
@@ -29,6 +30,9 @@ class Tenant(UUIDModel, TimeStampedModel):
     contact_phone = models.CharField(max_length=30, blank=True)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.TRIAL, db_index=True)
     plan = models.ForeignKey("SubscriptionPlan", null=True, blank=True, on_delete=models.PROTECT, related_name="tenants")
+    status_reason = models.CharField(max_length=300, blank=True)  # why it was suspended or deleted; never shown publicly
+    status_changed_at = models.DateTimeField(null=True, blank=True)
+    suspension_kind = models.CharField(max_length=12, blank=True)  # "manual" or "subscription" while suspended
 
     class Meta:
         ordering = ["name"]
@@ -39,6 +43,14 @@ class Tenant(UUIDModel, TimeStampedModel):
     @property
     def is_live(self) -> bool:
         return self.status in self.LIVE_STATUSES
+
+    @property
+    def billing_only(self) -> bool:
+        """Suspended because the plan was not paid: only the company administrator may sign in, to pay."""
+        return self.status == self.Status.SUSPENDED and self.suspension_kind == "subscription"
+
+    def may_sign_in(self, user) -> bool:
+        return self.is_live or (self.billing_only and user.role == "company_admin")
 
 
 class TenantSettings(UUIDModel, TimeStampedModel):
@@ -83,7 +95,13 @@ class SubscriptionPlan(UUIDModel, TimeStampedModel):
     max_staff = models.PositiveIntegerField(null=True, blank=True)
     storage_mb = models.PositiveIntegerField(null=True, blank=True)
     features = models.JSONField(default=dict, blank=True)
+    description = models.CharField(max_length=300, blank=True)
     is_active = models.BooleanField(default=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def lifecycle(self) -> str:
+        return "archived" if self.archived_at else "active" if self.is_active else "inactive"
 
     class Meta:
         ordering = ["price", "name"]
@@ -151,3 +169,37 @@ class ContactMessage(UUIDModel, TimeStampedModel):
     class Meta:
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["tenant", "read_at", "-created_at"])]
+
+
+class PlanPriceHistory(UUIDModel):
+    """Every change to what a plan costs. Rows are never edited or deleted, and invoices keep their own amounts."""
+
+    plan = models.ForeignKey(SubscriptionPlan, on_delete=models.PROTECT, related_name="price_history")
+    previous_price = models.DecimalField(max_digits=12, decimal_places=2)
+    new_price = models.DecimalField(max_digits=12, decimal_places=2)
+    previous_currency = models.CharField(max_length=3)
+    new_currency = models.CharField(max_length=3)
+    previous_period = models.CharField(max_length=10)
+    new_period = models.CharField(max_length=10)
+    effective_date = models.DateField()
+    reason = models.CharField(max_length=300)
+    changed_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    subscribers_at_change = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class CompanyStatusHistory(UUIDModel):
+    """Suspensions, activations, deletions and restorations of a company, with who did it and why."""
+
+    tenant = models.ForeignKey(Tenant, on_delete=models.PROTECT, related_name="status_history")
+    previous_status = models.CharField(max_length=12)
+    new_status = models.CharField(max_length=12)
+    reason = models.CharField(max_length=300, blank=True)
+    changed_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]

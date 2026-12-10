@@ -61,8 +61,9 @@ class SubscriptionPlanSerializer(serializers.ModelSerializer):
     class Meta:
         model = SubscriptionPlan
         fields = ["id", "name", "code", "billing_period", "price", "currency", "trial_days", "max_vehicles",
-                  "max_branches", "max_staff", "storage_mb", "features", "is_active"]
-        read_only_fields = ["id"]
+                  "max_branches", "max_staff", "storage_mb", "features", "description", "is_active",
+                  "lifecycle", "archived_at"]
+        read_only_fields = ["id", "lifecycle", "archived_at"]
         extra_kwargs = {"price": {"min_value": 0}}
 
 

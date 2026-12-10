@@ -105,11 +105,11 @@ def test_suspend_blocks_existing_tokens_and_login_then_reactivate(platform_clien
                  format="json").data["access"]
     c.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
     assert c.get("/api/v1/branches/").status_code == 200
-    assert platform_client.post(f"/api/v1/platform/tenants/{t.id}/suspend/").status_code == 200
+    assert platform_client.post(f"/api/v1/platform/tenants/{t.id}/suspend/", {"reason": "Test"}, format="json").status_code == 200
     assert c.get("/api/v1/branches/").status_code == 401  # immediate effect on live token
     assert APIClient().post("/api/v1/auth/login/", {"email": "newton@nts.test", "password": f"NCR@{timezone.now().year}"},
                             format="json").status_code == 401
-    assert APIClient().get("/api/v1/public/tenants/newton-car-rentals/").status_code == 404
+    assert APIClient().get("/api/v1/public/tenants/newton-car-rentals/").status_code == 403
     platform_client.post(f"/api/v1/platform/tenants/{t.id}/reactivate/")
     assert c.get("/api/v1/branches/").status_code == 200
     assert AuditLog.objects.filter(action__in=["tenant.suspended", "tenant.active"], tenant=t).count() == 2
@@ -172,7 +172,7 @@ def test_dashboard_counts(platform_client, outbox):
     platform_client.post("/api/v1/platform/tenants/", {**NEW, "name": "Beta Hire", "admin_email": "b@nts.test",
                                                       "status": "active"}, format="json")
     t = Tenant.objects.get(slug="beta-hire")
-    platform_client.post(f"/api/v1/platform/tenants/{t.id}/suspend/")
+    platform_client.post(f"/api/v1/platform/tenants/{t.id}/suspend/", {"reason": "Test"}, format="json")
     d = platform_client.get("/api/v1/platform/dashboard/").data
     assert d["companies"] == {"total": 2, "active": 0, "suspended": 1, "trial": 1}
     assert len(d["recent_registrations"]) == 2 and d["registration_trend"][0]["count"] == 2

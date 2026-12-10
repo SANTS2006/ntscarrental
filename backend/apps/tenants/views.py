@@ -8,6 +8,7 @@ from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from django.conf import settings
 from django.core.cache import cache
+from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -27,8 +28,8 @@ from apps.audit.models import AuditLog
 from apps.billing.models import SubscriptionInvoice
 from apps.core.permissions import CustomerEmailVerified, HasRole, IsPlatformAdmin, PasswordChangeNotRequired
 
-from . import services
-from .models import PlatformSettings, SubscriptionPlan, Tenant, TenantSettings, TenantSite
+from . import lifecycle, services
+from .models import PlanPriceHistory, PlatformSettings, SubscriptionPlan, Tenant, TenantSettings, TenantSite
 from .serializers import (CompanyBrandingSerializer, PlatformSettingsSerializer, PublicPlanSerializer,
                           PublicPlatformSerializer, PublicTenantSerializer, SubscriptionPlanSerializer,
                           TenantRegistrationSerializer, TenantSerializer, TenantSettingsSerializer,
@@ -71,31 +72,103 @@ class TenantViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Upd
         audit.record("tenant.updated", request=self.request, tenant=serializer.instance,
                      resource=serializer.instance, before=before, after=dict(serializer.data))
 
+    def _status(self, request, status_):
+        tenant = lifecycle.change_company_status(request=request, tenant=self.get_object(), status=status_,
+                                                 reason=str(request.data.get("reason", "")))
+        return Response(TenantSerializer(self.get_queryset().get(pk=tenant.pk)).data)
+
     @action(detail=True, methods=["post"])
     def suspend(self, request, pk=None):
-        tenant = services.set_status(request=request, tenant=self.get_object(), status=Tenant.Status.SUSPENDED)
-        return Response(TenantSerializer(tenant).data)
+        return self._status(request, Tenant.Status.SUSPENDED)
 
     @action(detail=True, methods=["post"])
     def reactivate(self, request, pk=None):
-        tenant = services.set_status(request=request, tenant=self.get_object(), status=Tenant.Status.ACTIVE)
-        return Response(TenantSerializer(tenant).data)
+        return self._status(request, Tenant.Status.ACTIVE)
+
+    @action(detail=True, methods=["post"], url_path="delete")
+    def remove(self, request, pk=None):
+        return self._status(request, Tenant.Status.DELETED)
+
+    @action(detail=True, methods=["post"])
+    def restore(self, request, pk=None):
+        return self._status(request, "restore")
+
+    @action(detail=True, methods=["get"])
+    def history(self, request, pk=None):
+        rows = self.get_object().status_history.select_related("changed_by")
+        return Response([{"from": h.previous_status, "to": h.new_status, "reason": h.reason, "at": h.created_at,
+                          "by": h.changed_by.full_name if h.changed_by else ""} for h in rows])
 
 
 class PlanViewSet(viewsets.ModelViewSet):
+    """Plans: pricing is tracked, archiving replaces deleting, and a used plan is never destroyed."""
     throttle_classes = [UserRateThrottle, SensitiveWriteThrottle]
     permission_classes = PLATFORM_ONLY
     serializer_class = SubscriptionPlanSerializer
     queryset = SubscriptionPlan.objects.all()
-    http_method_names = ["get", "post", "patch", "head", "options"]  # retire plans with is_active=false
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
     def perform_create(self, serializer):
         serializer.save()
         audit.record("plan.created", request=self.request, resource=serializer.instance)
 
-    def perform_update(self, serializer):
-        serializer.save()
-        audit.record("plan.updated", request=self.request, resource=serializer.instance)
+    def update(self, request, *args, **kwargs):
+        plan = self.get_object()
+        serializer = self.get_serializer(plan, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        new = serializer.validated_data
+        before = {k: getattr(plan, k) for k in lifecycle.PRICE_FIELDS}
+        priced = any(k in new and new[k] != before[k] for k in lifecycle.PRICE_FIELDS)
+        if priced:
+            reason = str(request.data.get("reason", "")).strip()
+            if not reason:
+                raise ValidationError({"reason": "Say why the price is changing."})
+            count = lifecycle.subscribers(plan)
+            if count and request.data.get("confirm_subscribers") is not True:
+                return Response({"error": {"code": "confirm_subscribers", "details": {"subscribers": count},
+                                           "message": f"{count} companies are on this plan. They keep what they "
+                                                      "have paid; the new price applies from their next invoice. "
+                                                      "Confirm to continue."}}, status=status.HTTP_409_CONFLICT)
+            effective = request.data.get("effective_date") or None
+        if plan.archived_at and new.get("is_active"):
+            raise ValidationError({"detail": "Restore this plan before switching it on."})
+        with transaction.atomic():
+            serializer.save()
+            if priced:
+                lifecycle.record_price_change(request=request, plan=plan, before=before, reason=reason,
+                                              effective=effective)
+        audit.record("plan.updated", request=request, resource=plan)
+        return Response(serializer.data)
+
+    def destroy(self, request, *args, **kwargs):
+        lifecycle.delete_plan(request=request, plan=self.get_object())
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=["post"])
+    def archive(self, request, pk=None):
+        return Response(self.get_serializer(lifecycle.archive(request=request, plan=self.get_object())).data)
+
+    @action(detail=True, methods=["post"])
+    def restore(self, request, pk=None):
+        return Response(self.get_serializer(lifecycle.restore(request=request, plan=self.get_object())).data)
+
+    @action(detail=True, methods=["get"])
+    def details(self, request, pk=None):
+        plan = self.get_object()
+        history = [{"previous_price": str(h.previous_price), "new_price": str(h.new_price),
+                    "previous_currency": h.previous_currency, "new_currency": h.new_currency,
+                    "previous_period": h.previous_period, "new_period": h.new_period, "effective_date": h.effective_date,
+                    "reason": h.reason, "at": h.created_at, "by": h.changed_by.full_name if h.changed_by else "",
+                    "subscribers": h.subscribers_at_change} for h in plan.price_history.select_related("changed_by")]
+        return Response({"stats": lifecycle.stats(plan), "usage": lifecycle.usage_counts(plan), "price_history": history})
+
+    @action(detail=True, methods=["post"])
+    def migrate(self, request, pk=None):
+        old = self.get_object()
+        new = get_object_or_404(SubscriptionPlan, pk=request.data.get("to_plan"))
+        if request.data.get("confirm") is not True:
+            return Response(lifecycle.migration_preview(old, new))
+        return Response({"moved": lifecycle.migrate(request=request, old=old, new=new)})
 
 
 class PlatformSettingsView(APIView):
@@ -185,12 +258,21 @@ class PublicTenantView(RetrieveAPIView):
     lookup_field = "slug"
     queryset = Tenant.objects.filter(status__in=Tenant.LIVE_STATUSES)
 
+    def handle_exception(self, exc):
+        # A company that is suspended or deleted gets a clear, safe code so the website can show the right page.
+        from django.http import Http404
+        if isinstance(exc, Http404):
+            row = Tenant.objects.filter(slug=self.kwargs.get("slug")).values_list("status", flat=True).first()
+            if row in (Tenant.Status.SUSPENDED, Tenant.Status.DELETED):
+                return Response({"error": {"code": f"tenant_{row}", "message": "This company is not available.", "details": None}}, status=status.HTTP_410_GONE if row == Tenant.Status.DELETED else status.HTTP_403_FORBIDDEN)
+        return super().handle_exception(exc)
+
 
 class PublicPlansView(ListAPIView):
     permission_classes = [AllowAny]
     authentication_classes: list = []
     serializer_class = PublicPlanSerializer
-    queryset = SubscriptionPlan.objects.filter(is_active=True)
+    queryset = SubscriptionPlan.objects.filter(is_active=True, archived_at__isnull=True)
     pagination_class = None
 
 

@@ -180,6 +180,8 @@ CELERY_BEAT_SCHEDULE["reconcile-subscription-payments"] = {
     "task": "apps.billing.tasks.reconcile_subscription_payments", "schedule": 300.0}
 CELERY_BEAT_SCHEDULE["subscription-renewals"] = {
     "task": "apps.billing.tasks.send_subscription_renewals", "schedule": 86400.0}
+CELERY_BEAT_SCHEDULE["suspend-unpaid-companies"] = {
+    "task": "apps.billing.tasks.suspend_unpaid_companies", "schedule": 3600.0}
 # --- Monime (secrets from env only). MONIME_AMOUNT_UNIT must be set to "minor" or "major" after confirming with Monime ---
 MONIME_ACCESS_TOKEN = env("MONIME_ACCESS_TOKEN", default="")
 MONIME_SPACE_ID = env("MONIME_SPACE_ID", default="")

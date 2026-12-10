@@ -64,6 +64,8 @@ export function CompanyLayout() {
       { to: '/company/notifications', label: 'Notifications', icon: icon(Bell) },
     ] },
   ]
+  // Suspended for an unpaid plan: the administrator can only reach billing, to pay.
+  if (user.billing_only && pathname !== '/company/billing') return <Navigate to="/company/billing" replace />
   // A screen the role in use is not offered is not opened by typing its address either.
   const here = groups.flatMap((g) => g.items).find((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))
   if (here?.show === false) return <Navigate to="/company" replace />

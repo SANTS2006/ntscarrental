@@ -66,7 +66,7 @@ class SessionRefreshView(_CookieView):
             user = User.objects.select_related("tenant").get(pk=token["user_id"])
         except (TokenError, User.DoesNotExist, KeyError):
             return _failed()
-        if not user.is_active or (user.tenant_id and not user.tenant.is_live):
+        if not user.is_active or (user.tenant_id and not user.tenant.may_sign_in(user)):
             return _failed()
         token.blacklist()
         fresh = RefreshToken.for_user(user)

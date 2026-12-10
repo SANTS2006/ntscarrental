@@ -34,7 +34,7 @@ export function Modal({ title, description, onClose, children, wide }: { title: 
 export interface AskField {
   name: string
   label: string
-  type?: 'text' | 'textarea' | 'select' | 'number' | 'password'
+  type?: 'text' | 'textarea' | 'select' | 'number' | 'password' | 'date'
   options?: [string, string][]
   required?: boolean
   placeholder?: string

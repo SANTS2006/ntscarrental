@@ -135,11 +135,14 @@ def mark_paid(invoice_id, *, method: str, external_reference: str = "", actor=No
         invoice.period_end = add_months(start, invoice.months) - timedelta(days=1)
         invoice.save()
         tenant.plan = invoice.plan
-        if tenant.status == Tenant.Status.TRIAL:  # a suspension is never lifted by a payment
+        if tenant.status == Tenant.Status.TRIAL:  # a manual suspension is never lifted by a payment
             tenant.status = Tenant.Status.ACTIVE
         tenant.save(update_fields=["plan", "status", "updated_at"])
         audit.record("subscription.paid", request=request, user=actor, tenant=tenant, resource=invoice,
                      metadata={"number": invoice.number, "amount": str(invoice.amount), "method": method})
+        from apps.tenants import lifecycle
+
+        lifecycle.reactivate_after_payment(tenant)  # only a suspension caused by the unpaid plan is lifted
     _email_admins(invoice, subject=f"Payment received for invoice {invoice.number}", heading="Your plan is paid",
                   lines=[f"{invoice.currency} {invoice.amount} for the {invoice.plan_name} plan.",
                          f"Paid from {invoice.period_start:%d %B %Y} to {invoice.period_end:%d %B %Y}."],
@@ -186,7 +189,7 @@ def _email_admins(invoice: Invoice, *, subject: str, heading: str, lines: list[s
 
 
 def send_renewals() -> int:
-    """Raise the next invoice a week before a paid period ends. Nobody is suspended automatically."""
+    """Raise the next invoice a week before a paid period ends. Suspending an unpaid company is a separate hourly job (tenants.lifecycle.suspend_unpaid)."""
     today = timezone.localdate()
     n = 0
     for tenant in Tenant.objects.filter(status__in=Tenant.LIVE_STATUSES, plan__isnull=False).select_related("plan"):

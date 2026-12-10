@@ -70,7 +70,10 @@ The main website shows no sign-in link: five quick clicks on the same empty spac
 **Plans and billing**
 - Companies pay for their plan online through Monime, or the platform administrator records money received
 - Renewal invoices seven days ahead; plan limits on vehicles, branches, staff and file storage
-- A company is never suspended automatically; changing plan starts at once and unused time is not credited;
+- A company is suspended automatically when its free trial ends unpaid or its paid time has run out for 3 days (an
+  hourly job). Its staff and customers are blocked; the company administrator can still open Billing to pay, and a
+  confirmed payment lifts that suspension. A suspension by the platform administrator is never lifted by payment.
+  Changing plan starts at once and unused time is not credited;
   storage counts company files uploaded from now on (not profile pictures)
 
 **Management**

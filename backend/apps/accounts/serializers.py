@@ -18,12 +18,17 @@ class UserSerializer(serializers.ModelSerializer):
     permissions = serializers.SerializerMethodField()
     avatar_url = serializers.SerializerMethodField()
     roles = serializers.SerializerMethodField()
+    billing_only = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = ["id", "email", "full_name", "phone", "role", "tenant", "tenant_slug", "branch",
-                  "is_email_verified", "must_change_password", "permissions", "can_manage_backups", "avatar_url", "roles"]
+                  "is_email_verified", "must_change_password", "permissions", "can_manage_backups", "avatar_url", "roles",
+                  "billing_only"]
         read_only_fields = fields
+
+    def get_billing_only(self, obj):
+        return bool(obj.tenant_id and obj.tenant.billing_only)
 
     def get_roles(self, obj):
         from .roles import held
@@ -51,7 +56,7 @@ class LoginSerializer(serializers.Serializer):
         if not candidates:
             make_password(attrs["password"])  # an unknown email takes as long as a wrong password
         matches = [u for u in candidates if u.check_password(attrs["password"]) and u.is_active
-                   and (u.tenant_id is None or u.tenant.is_live)
+                   and (u.tenant_id is None or u.tenant.may_sign_in(u))
                    and not (u.must_change_password and u.temp_password_expired)]
         platform = [u for u in matches if u.tenant_id is None]
         matches = platform or matches

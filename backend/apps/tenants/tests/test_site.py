@@ -89,7 +89,7 @@ def test_public_site_payload_and_suspended_hidden(world):
     assert r.status_code == 200 and r.data["site"]["about_text"] == "We rent cars"
     world["a"].status = "suspended"
     world["a"].save()
-    assert APIClient().get("/api/v1/public/tenants/alpha/").status_code == 404
+    assert APIClient().get("/api/v1/public/tenants/alpha/").status_code == 403  # a safe code, so the website can show the "unavailable" page
 
 
 def test_html_in_content_is_stored_as_plain_text_not_interpreted(world):
