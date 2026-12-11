@@ -26,7 +26,8 @@ from apps.accounts.roles import holding
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.billing.models import SubscriptionInvoice
-from apps.core.permissions import CustomerEmailVerified, HasRole, IsPlatformAdmin, PasswordChangeNotRequired
+from apps.core.permissions import (CustomerEmailVerified, HasRole, IsPlatformAdmin, PasswordChangeNotRequired,
+                                   has_platform_perm)
 
 from . import lifecycle, services
 from .models import PlanPriceHistory, PlatformSettings, SubscriptionPlan, Tenant, TenantSettings, TenantSite
@@ -72,6 +73,16 @@ class TenantViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Upd
         audit.record("tenant.updated", request=self.request, tenant=serializer.instance,
                      resource=serializer.instance, before=before, after=dict(serializer.data))
 
+    ACTION_PERMS = {"create": "companies.manage", "partial_update": "companies.manage", "update": "companies.manage",
+                    "suspend": "companies.manage", "reactivate": "companies.manage", "remove": "companies.delete",
+                    "restore": "companies.delete"}
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        code = self.ACTION_PERMS.get(self.action)
+        if code and not has_platform_perm(request.user, code):
+            raise PermissionDenied("Your platform role does not allow this.")
+
     def _status(self, request, status_):
         tenant = lifecycle.change_company_status(request=request, tenant=self.get_object(), status=status_,
                                                  reason=str(request.data.get("reason", "")))
@@ -108,6 +119,15 @@ class PlanViewSet(viewsets.ModelViewSet):
     queryset = SubscriptionPlan.objects.all()
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
+    ACTION_PERMS = {"create": "plans.manage", "archive": "plans.manage", "restore": "plans.manage",
+                    "destroy": "plans.pricing", "migrate": "plans.pricing"}
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        code = self.ACTION_PERMS.get(self.action)
+        if code and not has_platform_perm(request.user, code):
+            raise PermissionDenied("Your platform role does not allow this.")
+
     def perform_create(self, serializer):
         serializer.save()
         audit.record("plan.created", request=self.request, resource=serializer.instance)
@@ -119,6 +139,10 @@ class PlanViewSet(viewsets.ModelViewSet):
         new = serializer.validated_data
         before = {k: getattr(plan, k) for k in lifecycle.PRICE_FIELDS}
         priced = any(k in new and new[k] != before[k] for k in lifecycle.PRICE_FIELDS)
+        if priced and not has_platform_perm(request.user, "plans.pricing"):
+            raise PermissionDenied("Your platform role may not change prices.")
+        if not priced and not has_platform_perm(request.user, "plans.manage"):
+            raise PermissionDenied("Your platform role may not edit plans.")
         if priced:
             reason = str(request.data.get("reason", "")).strip()
             if not reason:
@@ -419,3 +443,38 @@ def tenant_icon(request, slug, size):
     response = HttpResponse(out.getvalue(), content_type="image/png")
     response["Cache-Control"] = "public, max-age=3600"
     return response
+
+
+class PlatformAdminsView(APIView):
+    """Who may do what on the platform. Only an administrator with every permission can change it."""
+
+    permission_classes = PLATFORM_ONLY
+
+    def _rows(self):
+        from apps.core.permissions import PLATFORM_PERMISSIONS, PLATFORM_ROLE_TEMPLATES
+
+        return {"permissions": PLATFORM_PERMISSIONS, "templates": PLATFORM_ROLE_TEMPLATES,
+                "admins": [{"id": str(u.pk), "email": u.email, "full_name": u.full_name,
+                            "permissions": u.platform_permissions} for u in User.objects.filter(role=Role.PLATFORM_ADMIN)]}
+
+    def get(self, request):
+        return Response(self._rows())
+
+    def patch(self, request, user_id=None):
+        from apps.core.permissions import PLATFORM_PERMISSIONS
+
+        if request.user.platform_permissions is not None:
+            raise PermissionDenied("Only an administrator with every permission can change platform roles.")
+        target = get_object_or_404(User, pk=request.data.get("user"), role=Role.PLATFORM_ADMIN)
+        perms = request.data.get("permissions")
+        if perms is not None:
+            if not isinstance(perms, list) or any(p not in PLATFORM_PERMISSIONS for p in perms):
+                raise ValidationError({"permissions": "Unknown permission."})
+            if target.pk == request.user.pk:
+                raise ValidationError({"detail": "You cannot restrict your own account."})
+        before = target.platform_permissions
+        target.platform_permissions = perms
+        target.save(update_fields=["platform_permissions"])
+        audit.record("platform.permissions_changed", request=request, resource=target,
+                     before={"permissions": before}, after={"permissions": perms})
+        return Response(self._rows())

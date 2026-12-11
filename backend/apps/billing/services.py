@@ -86,6 +86,25 @@ def open_invoice(*, tenant: Tenant, plan, months: int, amount=None, notes: str =
     return invoice
 
 
+def proration(tenant, plan) -> dict:
+    """What switching to `plan` now costs. Unused paid time on the current plan is credited, by the day, against
+    the new plan; a plan that costs no more than that credit starts when the paid time ends, not before."""
+    from decimal import ROUND_HALF_UP, Decimal
+
+    full = plan.price
+    today = timezone.localdate()
+    last = (Invoice.objects.filter(tenant=tenant, status=Invoice.Status.PAID, plan_id=tenant.plan_id)
+            .order_by("-period_end").first()) if tenant.plan_id and tenant.plan_id != plan.pk else None
+    if not last or not last.period_end or last.period_end < today or last.currency != plan.currency:
+        return {"credit": Decimal("0.00"), "amount": full, "full_price": full, "switch_after": None, "days_left": 0}
+    days_total = (last.period_end - last.period_start).days + 1
+    days_left = (last.period_end - today).days + 1
+    credit = (last.amount * Decimal(days_left) / Decimal(days_total)).quantize(Decimal("0.01"), ROUND_HALF_UP)
+    amount = full - credit
+    return {"credit": credit, "amount": amount if amount > 0 else Decimal("0.00"), "full_price": full,
+            "switch_after": last.period_end if amount <= 0 else None, "days_left": days_left}
+
+
 def start_checkout(*, request, tenant: Tenant, plan) -> SubscriptionCheckout:
     if not self_service(plan):
         raise BillingError("This plan cannot be bought online. Contact the platform.")
@@ -94,8 +113,13 @@ def start_checkout(*, request, tenant: Tenant, plan) -> SubscriptionCheckout:
         raise BillingError("This plan is too small for what you have now: " + "; ".join(too_big) + ".")
     if not gateway.is_configured():
         raise Unavailable("Online payments are not available right now. Contact the platform to pay another way.")
+    cost = proration(tenant, plan)
+    if cost["amount"] <= 0:
+        raise BillingError(f"Your current plan is paid until {cost['switch_after']:%d %B %Y}, which is worth more than "
+                           f"the {plan.name} plan. Choose it when that time ends: nothing is lost until then.")
+    note = f"Credit for unused time on your previous plan: {plan.currency} {cost['credit']}." if cost["credit"] else ""
     invoice = open_invoice(tenant=tenant, plan=plan, months=MONTHS[plan.billing_period], actor=request.user,
-                           request=request)
+                           request=request, amount=cost["amount"], notes=note)
     waiting = invoice.checkouts.filter(status=SubscriptionCheckout.Status.PENDING).exclude(redirect_url="").first()
     if waiting:  # double click or retry: the same checkout, never a second one
         return waiting

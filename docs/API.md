@@ -133,3 +133,21 @@ then `{"type":"notification","data":...}`. Reconnect with a fresh token when clo
 ## Plan features
 `features` on a plan switches `payroll` and `reports` off for its companies (403 on direct API calls). A feature a
 plan does not mention stays on.
+
+## Analytics, company payment accounts, platform roles, proration
+- `GET /platform/analytics/?range=today|7d|30d|90d|year|custom&from=&to=`: companies, MRR/ARR, revenue and payments in
+  the period, subscribers and revenue per plan, trial conversion, companies near a limit, renewals, overdue
+- `GET|PUT /monime/settings/` (company administrator) and `GET|PUT /monime/tenants/<id>/` (platform): a company's own
+  Monime space. Token and webhook secret are stored encrypted and never returned. Give Monime
+  `/api/v1/payments/webhooks/monime/<company-slug>/`; that address is checked with the company's own secret. A company
+  without its own space still uses the platform's default one
+- `GET|PATCH /platform/admins/`: platform permissions (`companies.manage`, `companies.delete`, `plans.manage`,
+  `plans.pricing`, `finance.view`, `finance.withdraw`, `monime.manage`, `audit.view`). An administrator with no list set
+  has all of them; only such an administrator can change the others
+- Changing plan: unused paid time on the current plan is credited by the day against the new plan; a plan worth less
+  than that credit starts when the paid time ends
+- Company data (platform, permission `data.manage`): `GET /platform/data/` lists the manageable kinds (vehicles,
+  branches, services); `GET /platform/data/?resource=&tenant=&q=` lists a company's rows and its deleted ones;
+  `PATCH /platform/data/<kind>/<id>/` `{changes, reason}` edits whitelisted fields; `DELETE` needs a reason and keeps a
+  copy; `POST /platform/data/restore/<deleted-id>/` restores it. Every change is audited with before and after values.
+  Records that bookings depend on cannot be deleted. Bookings, payments and invoices are not editable here.

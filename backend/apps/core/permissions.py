@@ -111,3 +111,39 @@ def plan_feature(key: str):
 
     _Feature.__name__ = f"PlanFeature_{key}"
     return _Feature
+
+
+# Fine-grained platform permissions. A platform administrator whose `platform_permissions` is empty (None) has all of
+# them; setting a list restricts that person, e.g. to a support or finance role.
+PLATFORM_PERMISSIONS = {
+    "companies.manage": "Register and edit companies, suspend and activate them",
+    "companies.delete": "Delete and restore companies",
+    "plans.manage": "Create and edit plans, archive and restore them",
+    "plans.pricing": "Change plan prices, delete plans and move companies between plans",
+    "finance.view": "See subscription payments and analytics",
+    "finance.withdraw": "Withdraw platform subscription revenue",
+    "monime.manage": "Set a company's payment account",
+    "data.manage": "View and correct company vehicles, branches and services",
+    "audit.view": "Read the audit log",
+}
+PLATFORM_ROLE_TEMPLATES = {
+    "support": ["companies.manage", "finance.view", "audit.view"],
+    "finance": ["finance.view", "finance.withdraw", "audit.view"],
+}
+
+
+def has_platform_perm(user, code: str) -> bool:
+    if not (user and user.is_authenticated and user.is_platform_admin):
+        return False
+    return user.platform_permissions is None or code in user.platform_permissions
+
+
+def platform_perm(code: str):
+    class _Perm(permissions.BasePermission):
+        message = "Your platform role does not allow this."
+
+        def has_permission(self, request, view):
+            return has_platform_perm(request.user, code)
+
+    _Perm.__name__ = f"PlatformPerm_{code}"
+    return _Perm

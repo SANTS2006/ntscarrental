@@ -14,6 +14,8 @@ Anything marked here must be confirmed with a real sandbox payment before going 
 import base64
 import hashlib
 import hmac
+import contextlib
+import contextvars
 import time
 from decimal import Decimal
 
@@ -25,16 +27,43 @@ MAX_AGE_SECONDS = 300  # documented replay window
 MAX_FUTURE_SECONDS = 60
 
 
+# A company's own Monime space for the duration of one operation; outside it the platform's settings apply.
+_override: contextvars.ContextVar = contextvars.ContextVar("monime_override", default=None)
+
+
+@contextlib.contextmanager
+def tenant_credentials(tenant):
+    """Use `tenant`'s own Monime credentials when it has saved them, else the platform's (older companies)."""
+    from apps.core import vault
+
+    cfg = getattr(tenant, "monime", None) if tenant is not None else None
+    creds = None
+    if cfg is not None:
+        creds = {"token": vault.decrypt(cfg.access_token_enc), "space": cfg.space_id,
+                 "secret": vault.decrypt(cfg.webhook_secret_enc) if cfg.webhook_secret_enc else "", "unit": cfg.amount_unit}
+    token = _override.set(creds)
+    try:
+        yield
+    finally:
+        _override.reset(token)
+
+
+def _cfg() -> dict:
+    return _override.get() or {"token": settings.MONIME_ACCESS_TOKEN, "space": settings.MONIME_SPACE_ID,
+                               "secret": settings.MONIME_WEBHOOK_SECRET, "unit": settings.MONIME_AMOUNT_UNIT}
+
+
 class GatewayError(Exception):
     """Gateway unavailable, misconfigured or rejected the request (message is safe to log, not to show)."""
 
 
 def is_configured() -> bool:
-    return bool(settings.MONIME_ACCESS_TOKEN and settings.MONIME_SPACE_ID and settings.MONIME_AMOUNT_UNIT in ("minor", "major"))
+    c = _cfg()
+    return bool(c["token"] and c["space"] and c["unit"] in ("minor", "major"))
 
 
 def to_gateway_value(amount: Decimal) -> int:
-    unit = settings.MONIME_AMOUNT_UNIT
+    unit = _cfg()["unit"]
     if unit == "minor":
         return int((amount * 100).to_integral_value())
     if unit == "major":
@@ -45,7 +74,8 @@ def to_gateway_value(amount: Decimal) -> int:
 
 
 def _headers(idempotency_key: str | None = None) -> dict:
-    h = {"Authorization": f"Bearer {settings.MONIME_ACCESS_TOKEN}", "Monime-Space-Id": settings.MONIME_SPACE_ID,
+    c = _cfg()
+    h = {"Authorization": f"Bearer {c['token']}", "Monime-Space-Id": c["space"],
          "Content-Type": "application/json", "Monime-Version": settings.MONIME_VERSION}
     if idempotency_key:
         h["Idempotency-Key"] = idempotency_key
@@ -85,12 +115,12 @@ def get_checkout_session(session_id: str) -> dict:
     return _request("GET", f"/v1/checkout-sessions/{session_id}", headers=_headers())
 
 
-def verify_signature(raw_body: bytes, header: str, *, now: float | None = None) -> bool:
+def verify_signature(raw_body: bytes, header: str, *, now: float | None = None, secret: str | None = None) -> bool:
     """`monime-signature: t=<unix>,v1=<base64>`; v1 = base64(HMAC-SHA256(secret, f"{t}_{raw_body}")).
 
     Rejects bad format, stale (>300 s) or future (>60 s) timestamps, and any mismatch (constant-time compare).
     """
-    secret = settings.MONIME_WEBHOOK_SECRET
+    secret = _cfg()["secret"] if secret is None else secret
     if not secret or not header:
         return False
     parts = dict(p.split("=", 1) for p in header.split(",") if "=" in p)

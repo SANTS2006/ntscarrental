@@ -99,6 +99,11 @@ def _extend_hold(r: Reservation) -> None:
 
 # ------------------------------------------------------------------------------------------ online (Monime)
 def initiate_online(*, request, reservation: Reservation, actor, amount=None) -> Payment:
+    with gateway.tenant_credentials(reservation.tenant):  # the company's own Monime space when it has one
+        return _initiate_online(request=request, reservation=reservation, actor=actor, amount=amount)
+
+
+def _initiate_online(*, request, reservation: Reservation, actor, amount=None) -> Payment:
     if not gateway.is_configured():
         raise GatewayUnavailable("Online payments are not available right now.")
     with transaction.atomic():
@@ -306,14 +311,15 @@ def apply_session(payment: Payment, session: dict, *, request=None) -> str:
 
 def reconcile_pending(min_age_minutes: int = 5) -> int:
     """Safety net for lost webhooks: ask Monime about stale unfinished payments."""
-    if not gateway.is_configured():
-        return 0
     cutoff = timezone.now() - timedelta(minutes=min_age_minutes)
     n = 0
     for p in Payment.objects.filter(is_gateway=True, status=Payment.Status.PROCESSING, created_at__lt=cutoff
                                     ).exclude(gateway_session_id="")[:100]:
         try:
-            apply_session(p, gateway.get_checkout_session(p.gateway_session_id))
+            with gateway.tenant_credentials(p.tenant):
+                if not gateway.is_configured():
+                    continue
+                apply_session(p, gateway.get_checkout_session(p.gateway_session_id))
             n += 1
         except gateway.GatewayError:
             continue

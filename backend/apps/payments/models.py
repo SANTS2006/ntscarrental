@@ -215,3 +215,17 @@ class Withdrawal(TenantScopedModel):
             models.UniqueConstraint(fields=["tenant", "made_by", "idempotency_key"],
                                     condition=~models.Q(idempotency_key=""), name="withdrawal_idem_unique"),
         ]
+
+
+class TenantMonimeConfig(models.Model):
+    """A company's own Monime space. Secrets are stored encrypted and are never returned by any endpoint."""
+
+    tenant = models.OneToOneField("tenants.Tenant", on_delete=models.CASCADE, related_name="monime")
+    space_id = models.CharField(max_length=100)
+    access_token_enc = models.TextField()
+    webhook_secret_enc = models.TextField(blank=True)
+    amount_unit = models.CharField(max_length=5, default="minor")
+    updated_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    rotated_at = models.DateTimeField(null=True, blank=True)

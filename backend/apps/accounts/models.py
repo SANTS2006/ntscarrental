@@ -54,6 +54,8 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampedModel):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(db_index=True)  # unique per company: see the constraints
     full_name = models.CharField(max_length=150)
+    # Platform administrators only. None = every platform permission; a list limits them to those codes.
+    platform_permissions = models.JSONField(null=True, blank=True, default=None)
     phone = models.CharField(max_length=30, blank=True)
     role = models.CharField(max_length=20, choices=Role.choices, db_index=True)
     tenant = models.ForeignKey(

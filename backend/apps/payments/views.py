@@ -1,6 +1,9 @@
 import json
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.utils import timezone
+from apps.audit import services as audit
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.throttling import UserRateThrottle
 from rest_framework import mixins, serializers, status, viewsets
@@ -17,14 +20,16 @@ from apps.accounts.models import Role
 from apps.accounts.rbac import has_perm
 from apps.billing import services as billing
 from apps.billing.models import SubscriptionCheckout
-from apps.core.permissions import CustomerEmailVerified, PasswordChangeNotRequired
+from apps.core.permissions import CustomerEmailVerified, PasswordChangeNotRequired, platform_perm
 from apps.reservations.models import Reservation
+from apps.tenants.models import Tenant
+from apps.tenants.views import CompanyAdminView, PLATFORM_ONLY
 
 from apps.core import idempotency
 from apps.core.throttling import SensitiveWriteThrottle
 
 from . import gateway, services, withdrawals
-from .models import Payment, PaymentWebhook, Receipt, Refund, Withdrawal
+from .models import Payment, PaymentWebhook, Receipt, Refund, TenantMonimeConfig, Withdrawal
 
 BASE = [IsAuthenticated, PasswordChangeNotRequired, CustomerEmailVerified]
 OFFICE_METHODS = [Payment.Method.CASH, Payment.Method.MOBILE_MONEY_OFFLINE, Payment.Method.OTHER]
@@ -237,9 +242,17 @@ class MonimeWebhookView(APIView):
     throttle_classes = [ScopedRateThrottle]  # gateway bursts must not hit the anonymous visitor limit
     throttle_scope = "webhook"
 
-    def post(self, request):
+    def post(self, request, slug=None):
         raw = request.body
-        if not gateway.verify_signature(raw, request.headers.get("monime-signature", "")):
+        tenant = Tenant.objects.filter(slug=slug).select_related("monime").first() if slug else None
+        if slug and (tenant is None or getattr(tenant, "monime", None) is None):
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        secret = None
+        if tenant:  # a company's own webhook is checked with that company's own secret
+            from apps.core import vault
+
+            secret = vault.decrypt(tenant.monime.webhook_secret_enc) if tenant.monime.webhook_secret_enc else ""
+        if not gateway.verify_signature(raw, request.headers.get("monime-signature", ""), secret=secret):
             return Response({"error": {"code": "invalid_signature", "message": "Invalid signature.", "details": None}},
                             status=status.HTTP_401_UNAUTHORIZED)
         try:
@@ -257,7 +270,8 @@ class MonimeWebhookView(APIView):
         outcome = "ignored"
         if name in ("checkout_session.completed", "checkout_session.expired", "checkout_session.cancelled") \
                 and obj.get("type") == "checkout_session":
-            payment = Payment.objects.filter(gateway_session_id=str(obj.get("id", ""))).first()
+            payment = Payment.objects.filter(gateway_session_id=str(obj.get("id", "")),
+                                             **({"tenant": tenant} if tenant else {})).first()
             checkout = None if payment else SubscriptionCheckout.objects.filter(
                 session_id=str(obj.get("id", "")) or "-").first()  # a company paying for its plan
             if payment is None and checkout is None:
@@ -265,8 +279,9 @@ class MonimeWebhookView(APIView):
             else:
                 try:
                     if payment:
-                        outcome = services.apply_session(payment,
-                                                         gateway.get_checkout_session(payment.gateway_session_id))
+                        with gateway.tenant_credentials(payment.tenant):
+                            outcome = services.apply_session(payment,
+                                                             gateway.get_checkout_session(payment.gateway_session_id))
                     else:
                         outcome = billing.apply_session(checkout, gateway.get_checkout_session(checkout.session_id),
                                                         request=request)
@@ -345,3 +360,65 @@ class WithdrawalViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewse
         except services.PaymentError as exc:
             raise ValidationError({"detail": str(exc)})
         return Response(WithdrawalSerializer(w).data)
+
+
+class MonimeSettingsMixin:
+    """Save and report a company's own Monime space. The secrets are write-only: they are never sent back."""
+
+    def _report(self, tenant):
+        cfg = getattr(Tenant.objects.select_related("monime").get(pk=tenant.pk), "monime", None)
+        base = settings.FRONTEND_BASE_URL.rstrip("/")
+        return {"configured": cfg is not None, "space_id": cfg.space_id if cfg else "",
+                "has_access_token": bool(cfg and cfg.access_token_enc), "has_webhook_secret": bool(cfg and cfg.webhook_secret_enc),
+                "amount_unit": cfg.amount_unit if cfg else "", "updated_at": cfg.updated_at if cfg else None,
+                "rotated_at": cfg.rotated_at if cfg else None,
+                "webhook_url": f"{base}/api/v1/payments/webhooks/monime/{tenant.slug}/"}
+
+    def _save(self, request, tenant):
+        from apps.core import vault
+
+        d = request.data
+        space = str(d.get("space_id", "")).strip()[:100]
+        unit = str(d.get("amount_unit", "minor"))
+        if unit not in ("minor", "major"):
+            raise ValidationError({"amount_unit": "Use minor or major, as confirmed with Monime."})
+        cfg = TenantMonimeConfig.objects.filter(tenant=tenant).first()
+        token, secret = str(d.get("access_token", "")).strip(), str(d.get("webhook_secret", "")).strip()
+        if not space or (not cfg and not token):
+            raise ValidationError({"detail": "Enter the space id and the access token."})
+        rotated = bool(cfg and ((token and vault.decrypt(cfg.access_token_enc) != token)
+                                or (secret and vault.decrypt(cfg.webhook_secret_enc) != secret)))
+        cfg = cfg or TenantMonimeConfig(tenant=tenant)
+        cfg.space_id, cfg.amount_unit, cfg.updated_by = space, unit, request.user
+        if token:
+            cfg.access_token_enc = vault.encrypt(token)
+        if secret:
+            cfg.webhook_secret_enc = vault.encrypt(secret)
+        if rotated:
+            cfg.rotated_at = timezone.now()
+        cfg.save()
+        audit.record("monime.configured", request=request, tenant=tenant, resource=cfg,  # never the secrets
+                     metadata={"space_id": space, "rotated": rotated, "token_changed": bool(token), "secret_changed": bool(secret)})
+        return Response(self._report(tenant))
+
+
+class CompanyMonimeView(MonimeSettingsMixin, CompanyAdminView):
+    """A company administrator's own Monime space."""
+
+    def get(self, request):
+        return Response(self._report(self.tenant(request)))
+
+    def put(self, request):
+        return self._save(request, self.tenant(request))
+
+
+class PlatformTenantMonimeView(MonimeSettingsMixin, APIView):
+    """The platform administrator sets up a company's Monime space after registration."""
+
+    permission_classes = [*PLATFORM_ONLY, platform_perm("monime.manage")]
+
+    def get(self, request, tenant_id):
+        return Response(self._report(get_object_or_404(Tenant, pk=tenant_id)))
+
+    def put(self, request, tenant_id):
+        return self._save(request, get_object_or_404(Tenant, pk=tenant_id))

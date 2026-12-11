@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate } from 'react-router-dom'
-import { Landmark, Activity, Building2, CalendarDays, Car, DatabaseBackup, ExternalLink, History, LayoutDashboard, Layers, Mail, Plus, ReceiptText, Settings, ShieldAlert, ThumbsUp, Users } from 'lucide-react'
+import { BarChart3, Database, Landmark, Activity, Building2, CalendarDays, Car, DatabaseBackup, ExternalLink, History, LayoutDashboard, Layers, Mail, Plus, ReceiptText, Settings, ShieldAlert, ThumbsUp, Users } from 'lucide-react'
 import { api, ApiError, errorText } from '../../lib/api'
 import { fetchAll } from '../../lib/paging'
 import { useAuth } from '../../lib/auth'
@@ -19,6 +19,7 @@ import { Modal, useFeedback } from '../../ui/feedback'
 import { PAGE_SIZE, usePage } from '../../ui/lists'
 import { AppShell, type NavGroup } from '../../ui/shell'
 import { DataTable } from '../../ui/table'
+import { MonimeForm } from '../../ui/MonimeForm'
 import { PhoneController } from '../../ui/PhoneField'
 
 interface Tenant {
@@ -51,6 +52,8 @@ export function PlatformLayout() {
       { to: '/platform', label: 'Dashboard', icon: <LayoutDashboard size={17} />, end: true },
       { to: '/platform/companies', label: 'Companies', icon: <Building2 size={17} /> },
       { to: '/platform/plans', label: 'Plans', icon: <Layers size={17} /> },
+      { to: '/platform/data', label: 'Company data', icon: <Database size={17} /> },
+      { to: '/platform/analytics', label: 'Analytics', icon: <BarChart3 size={17} /> },
       { to: '/platform/billing', label: 'Billing', icon: <ReceiptText size={17} /> },
       { to: '/platform/withdrawals', label: 'Revenue withdrawals', icon: <Landmark size={17} /> },
       { to: '/platform/messages', label: 'Messages', icon: <Mail size={17} />, count: unread },
@@ -188,6 +191,7 @@ function EditCompany({ tenant, onClose }: { tenant: Tenant; onClose: () => void 
           <button disabled={save.isPending} className="btn-primary">{save.isPending ? 'Saving…' : 'Save changes'}</button>
         </div>
       </form>
+      <div className="mt-6 border-t border-line pt-5"><h3 className="mb-3 font-semibold text-strong">Payment account (Monime)</h3><MonimeForm path={`/monime/tenants/${tenant.id}/`} /></div>
     </Modal>
   )
 }

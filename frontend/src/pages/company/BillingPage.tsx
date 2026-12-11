@@ -13,7 +13,7 @@ import { DataTable } from '../../ui/table'
 import { useFeedback } from '../../ui/feedback'
 import { INVOICE_TONE, INVOICE_WORDS, type Invoice } from '../shared/billing'
 
-interface Plan { id: string; name: string; code: string; billing_period: string; price: string; currency: string; max_vehicles: number | null; max_branches: number | null; max_staff: number | null; storage_mb: number | null }
+interface Plan { id: string; name: string; code: string; billing_period: string; price: string; currency: string; price_now?: string; credit?: string; switch_after?: string | null; max_vehicles: number | null; max_branches: number | null; max_staff: number | null; storage_mb: number | null }
 interface Subscription {
   plan: Plan | null; state: 'none' | 'free' | 'paid' | 'unpaid'; paid_through: string | null; online_payments: boolean
   usage: { vehicles: number; branches: number; staff: number; storage_bytes: number }
@@ -84,6 +84,7 @@ export function BillingPage() {
               <li key={p.id} className="flex flex-col rounded-xl border border-line p-4">
                 <p className="font-semibold text-strong">{p.name}{s.plan?.id === p.id && <span className="ml-2 text-xs text-muted">current</span>}</p>
                 <p className="display tabular mt-1 text-xl text-strong">{money(p.price, p.currency)}<span className="text-xs font-normal text-muted"> / {p.billing_period === 'annual' ? 'year' : 'month'}</span></p>
+                {p.credit && Number(p.credit) > 0 && <p className="text-xs text-muted">{p.switch_after ? `Starts ${p.switch_after}: your paid time is worth more.` : `Pay ${money(p.price_now, p.currency)} now after a ${money(p.credit, p.currency)} credit for your unused time.`}</p>}
                 <p className="mt-2 text-xs text-muted">Vehicles: {upTo(p.max_vehicles)} · Branches: {upTo(p.max_branches)} · Staff: {upTo(p.max_staff)}</p>
                 <button type="button" className="btn-primary btn-sm mt-4" disabled={!s.online_payments || pay.isPending} onClick={() => pay.mutate(p.code)}>
                   <CreditCard size={14} />{s.plan?.id === p.id ? 'Renew' : 'Choose'}

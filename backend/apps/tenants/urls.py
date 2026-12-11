@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
-from . import contact, views
+from . import analytics, global_data, contact, views
 
 router = DefaultRouter()
 router.register("tenants", views.TenantViewSet, basename="platform-tenant")
@@ -9,6 +9,11 @@ router.register("plans", views.PlanViewSet, basename="platform-plan")
 
 platform_urlpatterns = [
     path("dashboard/", views.PlatformDashboardView.as_view(), name="platform-dashboard"),
+    path("data/", global_data.GlobalDataView.as_view(), name="platform-data"),
+    path("data/restore/<uuid:deleted_id>/", global_data.GlobalRestoreView.as_view(), name="platform-data-restore"),
+    path("data/<str:resource>/<uuid:pk>/", global_data.GlobalRecordView.as_view(), name="platform-data-record"),
+    path("admins/", views.PlatformAdminsView.as_view(), name="platform-admins"),
+    path("analytics/", analytics.PlatformAnalyticsView.as_view(), name="platform-analytics"),
     path("settings/", views.PlatformSettingsView.as_view(), name="platform-settings"),
     *router.urls,
 ]

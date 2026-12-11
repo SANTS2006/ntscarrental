@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorText } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { Seo } from '../../lib/site'
+import { MonimeForm } from '../../ui/MonimeForm'
 import { Alert, Card, Field, PageHeader } from '../../ui/kit'
 import { Loader } from '../../ui/Loader'
 import { useFeedback } from '../../ui/feedback'
@@ -55,6 +56,7 @@ export function CompanySettingsPage() {
         </Card>
         <div className="flex justify-end"><button disabled={save.isPending} className="btn-primary">{save.isPending ? 'Saving…' : 'Save settings'}</button></div>
       </form>
+      <div className="mt-5"><Card title="Online payments (Monime)" description="Your own payment account: customers' online payments go to it. The secrets are encrypted and never shown again."><MonimeForm path="/monime/settings/" /></Card></div>
     </>
   )
 }

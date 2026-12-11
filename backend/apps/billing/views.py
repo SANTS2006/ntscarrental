@@ -11,7 +11,7 @@ from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.audit import services as audit
-from apps.core.permissions import IsPlatformAdmin, PasswordChangeNotRequired
+from apps.core.permissions import IsPlatformAdmin, PasswordChangeNotRequired, platform_perm
 from apps.core.throttling import SensitiveWriteThrottle
 from apps.payments import gateway
 from apps.tenants.models import SubscriptionPlan, Tenant
@@ -55,9 +55,12 @@ class CompanySubscriptionView(CompanyAdminView):
             "usage": limits.usage(tenant),
             "limits": limits.of_plan(tenant.plan),
             "online_payments": gateway.is_configured(),
-            "plans": PlanChoiceSerializer(
-                [p for p in SubscriptionPlan.objects.filter(is_active=True) if services.self_service(p)],
-                many=True).data,
+            "plans": [
+                {**row, "price_now": str(c["amount"]), "credit": str(c["credit"]),
+                 "switch_after": c["switch_after"]}
+                for row, c in ((PlanChoiceSerializer(p).data, services.proration(tenant, p))
+                               for p in SubscriptionPlan.objects.filter(is_active=True, archived_at__isnull=True)
+                               if services.self_service(p))],
             "invoices": InvoiceSerializer(
                 Invoice.objects.filter(tenant=tenant).select_related("tenant")[:50], many=True).data,
         })
@@ -152,7 +155,7 @@ class PlatformWithdrawalSerializer(serializers.ModelSerializer):
 class PlatformWithdrawalViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     """Platform administrator only: withdraw the subscription money the platform has received."""
 
-    permission_classes = PLATFORM_ONLY
+    permission_classes = [*PLATFORM_ONLY, platform_perm("finance.withdraw")]
     throttle_classes = [UserRateThrottle, SensitiveWriteThrottle]
     serializer_class = PlatformWithdrawalSerializer
     queryset = PlatformWithdrawal.objects.select_related("made_by", "reversed_by")

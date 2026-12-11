@@ -1,3 +1,4 @@
+import uuid
 from django.core.validators import RegexValidator
 from django.db import models
 
@@ -203,3 +204,21 @@ class CompanyStatusHistory(UUIDModel):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class DeletedRecord(models.Model):
+    """A copy of a row a platform administrator deleted from a company, so it can be restored."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="deleted_records")
+    resource = models.CharField(max_length=30)
+    record_id = models.CharField(max_length=40)
+    label = models.CharField(max_length=200)
+    snapshot = models.TextField()
+    reason = models.CharField(max_length=500)
+    deleted_by = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="+")
+    deleted_at = models.DateTimeField(auto_now_add=True)
+    restored_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-deleted_at"]
