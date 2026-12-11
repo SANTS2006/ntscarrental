@@ -151,3 +151,6 @@ plan does not mention stays on.
   `PATCH /platform/data/<kind>/<id>/` `{changes, reason}` edits whitelisted fields; `DELETE` needs a reason and keeps a
   copy; `POST /platform/data/restore/<deleted-id>/` restores it. Every change is audited with before and after values.
   Records that bookings depend on cannot be deleted. Bookings, payments and invoices are not editable here.
+- `POST /platform/admins/` `{email, full_name, template: super|support|finance}` (or `permissions`) adds platform staff with a
+  one-time temporary password (returned once, must be changed at first sign-in). Company data also covers customers,
+  staff (name, phone, active) and booking notes; these are corrected but never deleted.

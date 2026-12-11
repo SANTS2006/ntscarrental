@@ -6,7 +6,7 @@ import { Loader } from '../../ui/Loader'
 import { useFeedback } from '../../ui/feedback'
 
 type Row = Record<string, string | null> & { id: string; label: string }
-interface Registry { resources: Record<string, { label: string; fields: string[] }> }
+interface Registry { resources: Record<string, { label: string; fields: string[]; deletable?: boolean }> }
 interface Listing { results: Row[]; deleted: { id: string; label: string; reason: string; deleted_at: string }[] }
 interface CompanyRow { id: string; name: string }
 
@@ -40,7 +40,7 @@ export function GlobalDataPage() {
 
   return (
     <>
-      <PageHeader title="Company data" description="Correct or remove a company's vehicles, branches and services. Money records (bookings, payments, invoices) cannot be changed here." />
+      <PageHeader title="Company data" description="Correct a company's vehicles, branches, services, customers, staff and booking notes. People and bookings are never deleted here; deactivate a person instead. Payments, invoices and booking amounts cannot be changed." />
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         <Select label="Company" value={tenant} onChange={(e) => setTenant(e.target.value)}><option value="">Choose a company</option>{companies.data?.results.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
         <Select label="Kind of record" value={resource} onChange={(e) => setResource(e.target.value)}>{Object.entries(reg.data?.resources ?? {}).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select>
@@ -54,7 +54,7 @@ export function GlobalDataPage() {
             {list.data.results.length === 0 ? <p className="text-sm text-muted">Nothing found.</p> : (
               <ul className="divide-y divide-line">{list.data.results.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"><span className="font-medium text-strong">{r.label}</span>
-                  <span className="flex gap-2"><button className="btn-secondary" onClick={() => edit(r)}>Edit</button><button className="btn-secondary" onClick={() => remove(r)}>Delete</button></span></li>))}</ul>)}
+                  <span className="flex gap-2"><button className="btn-secondary" onClick={() => edit(r)}>Edit</button>{reg.data?.resources[resource]?.deletable !== false && <button className="btn-secondary" onClick={() => remove(r)}>Delete</button>}</span></li>))}</ul>)}
           </Card>
           {list.data.deleted.length > 0 && (
             <Card title="Deleted, can be restored"><ul className="divide-y divide-line">{list.data.deleted.map((d) => (

@@ -52,6 +52,7 @@ export function PlatformLayout() {
       { to: '/platform', label: 'Dashboard', icon: <LayoutDashboard size={17} />, end: true },
       { to: '/platform/companies', label: 'Companies', icon: <Building2 size={17} /> },
       { to: '/platform/plans', label: 'Plans', icon: <Layers size={17} /> },
+      { to: '/platform/team', label: 'Platform team', icon: <Users size={17} /> },
       { to: '/platform/data', label: 'Company data', icon: <Database size={17} /> },
       { to: '/platform/analytics', label: 'Analytics', icon: <BarChart3 size={17} /> },
       { to: '/platform/billing', label: 'Billing', icon: <ReceiptText size={17} /> },

@@ -72,6 +72,7 @@ const VehiclesPage = page(() => import('./pages/company/VehiclesPage'), 'Vehicle
 const CustomersPage = page(() => import('./pages/company/CustomersPage'), 'CustomersPage')
 const PaymentsPage = page(() => import('./pages/company/PaymentsPage'), 'PaymentsPage')
 const WithdrawalsPage = page(() => import('./pages/company/WithdrawalsPage'), 'WithdrawalsPage')
+const TeamPage = page(() => import('./pages/platform/TeamPage'), 'TeamPage')
 const GlobalDataPage = page(() => import('./pages/platform/GlobalDataPage'), 'GlobalDataPage')
 const AnalyticsPage = page(() => import('./pages/platform/AnalyticsPage'), 'AnalyticsPage')
 const PlatformWithdrawalsPage = page(() => import('./pages/company/WithdrawalsPage'), 'PlatformWithdrawalsPage')
@@ -147,6 +148,7 @@ export default function App() {
                     <Route path="settings" element={<PlatformSettingsPage />} />
                     <Route path="backups" element={<BackupsPage />} />
                     <Route path="billing" element={<InvoicesPage />} />
+                    <Route path="team" element={<TeamPage />} />
                     <Route path="data" element={<GlobalDataPage />} />
                     <Route path="analytics" element={<AnalyticsPage />} />
                     <Route path="health" element={<MonitoringPage />} />

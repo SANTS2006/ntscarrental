@@ -460,6 +460,37 @@ class PlatformAdminsView(APIView):
     def get(self, request):
         return Response(self._rows())
 
+    def post(self, request):
+        """Invite a new platform administrator with a one-time temporary password, shown once."""
+        import secrets
+        from apps.core.permissions import PLATFORM_PERMISSIONS, PLATFORM_ROLE_TEMPLATES
+
+        if request.user.platform_permissions is not None:
+            raise PermissionDenied("Only an administrator with every permission can add platform staff.")
+        email = str(request.data.get("email", "")).strip().lower()
+        name = str(request.data.get("full_name", "")).strip()[:150]
+        if "@" not in email or not name:
+            raise ValidationError({"detail": "Enter a name and a valid email."})
+        if User.objects.filter(email__iexact=email, tenant__isnull=True).exists():
+            raise ValidationError({"email": "A platform account with this email already exists."})
+        template = request.data.get("template")
+        perms = request.data.get("permissions")
+        if template:
+            perms = PLATFORM_ROLE_TEMPLATES.get(template)
+            if perms is None and template != "super":
+                raise ValidationError({"template": "Unknown role."})
+            if template == "super":
+                perms = None
+        if perms is not None and (not isinstance(perms, list) or any(p not in PLATFORM_PERMISSIONS for p in perms)):
+            raise ValidationError({"permissions": "Unknown permission."})
+        temp = secrets.token_urlsafe(12)
+        user = User.objects.create_user(email, temp, full_name=name, role=Role.PLATFORM_ADMIN, is_email_verified=True,
+                                        must_change_password=True, platform_permissions=perms)
+        user.temp_password_expires_at = timezone.now() + timedelta(days=7)
+        user.save(update_fields=["temp_password_expires_at"])
+        audit.record("platform.admin_created", request=request, resource=user, after={"permissions": perms})
+        return Response({**self._rows(), "temporary_password": temp}, status=201)
+
     def patch(self, request, user_id=None):
         from apps.core.permissions import PLATFORM_PERMISSIONS
 

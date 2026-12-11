@@ -180,3 +180,25 @@ def test_global_data_edit_delete_restore_with_reason_and_audit(platform_client, 
     assert platform_client.post(f"/api/v1/platform/data/restore/{deleted[0]['id']}/").status_code == 404
     assert platform_client.get("/api/v1/platform/data/?resource=payments&tenant=" + str(t.pk)).status_code == 400
     assert br.pk
+
+
+def test_platform_staff_creation_and_extra_data_kinds(platform_client, db):
+    from apps.accounts.models import Role, User
+    from apps.reservations.models import Reservation
+
+    r = platform_client.post("/api/v1/platform/admins/", {"email": "Fin@nts.test", "full_name": "Fin", "template": "finance"}, format="json")
+    assert r.status_code == 201 and r.data["temporary_password"]
+    u = User.objects.get(email="fin@nts.test")
+    assert u.must_change_password and u.platform_permissions == ["finance.view", "finance.withdraw", "audit.view"]
+    assert platform_client.post("/api/v1/platform/admins/", {"email": "fin@nts.test", "full_name": "x"}, format="json").status_code == 400
+    from rest_framework.test import APIClient
+    c = APIClient(); c.force_authenticate(u)
+    assert c.post("/api/v1/platform/admins/", {"email": "z@nts.test", "full_name": "Z"}, format="json").status_code == 403
+    t = mk_tenant("pplco", mk_plan("pp"))
+    cust = User.objects.create_user("cu@x.test", "Str0ng-Pass-123", full_name="Old Name", role=Role.CUSTOMER, tenant=t, is_email_verified=True)
+    url = f"/api/v1/platform/data/customers/{cust.pk}/"
+    ok = platform_client.patch(url, {"changes": {"full_name": "New Name", "email": "hack@x.test"}, "reason": "Spelling fix"}, format="json")
+    assert ok.status_code == 200 and ok.data["full_name"] == "New Name"
+    cust.refresh_from_db(); assert cust.email == "cu@x.test"
+    assert platform_client.delete(url, {"reason": "no longer wanted"}, format="json").status_code == 400
+    assert platform_client.patch(f"/api/v1/platform/data/staff/{cust.pk}/", {"changes": {"phone": "1"}, "reason": "wrong kind"}, format="json").status_code == 404
