@@ -104,7 +104,7 @@ const isEmptySpace = (el: Element) =>
   ![...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())
 
 /**
- * Hidden-login gesture: five quick clicks on the same patch of empty space, anywhere on the main website.
+ * Hidden console gesture: five quick clicks on the same patch of empty space in the main website's navigation bar.
  * Clicking anything else, moving elsewhere or pausing starts the count again, so browsing never triggers it.
  * It only hides the link; the sign-in page itself is protected by the password and rate limits.
  */

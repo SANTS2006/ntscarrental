@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from . import gate
 from .models import User
 from .serializers import UserSerializer
 
@@ -68,6 +69,8 @@ class SessionRefreshView(_CookieView):
             return _failed()
         if not user.is_active or (user.tenant_id and not user.tenant.may_sign_in(user)):
             return _failed()
+        if user.is_platform_admin and not gate.allows(request):
+            return _failed()
         token.blacklist()
         fresh = RefreshToken.for_user(user)
         response = Response({"access": str(fresh.access_token), "user": UserSerializer(user).data})
@@ -85,6 +88,7 @@ class SessionLogoutView(_CookieView):
                 RefreshToken(raw).blacklist()
             except TokenError:
                 pass
+        gate.revoke(gate.from_request(request))  # the secret address dies with the session
         response = Response(status=status.HTTP_204_NO_CONTENT)
         clear_cookie(response)
         return response

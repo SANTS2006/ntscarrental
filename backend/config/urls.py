@@ -3,6 +3,7 @@ from django.contrib import admin
 from django.urls import include, path, re_path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from apps.accounts import gate_views
 from apps.billing import urls as billing
 from apps.monitoring import urls as monitoring
 from apps.core import checks, health, web  # noqa: F401  (importing checks registers the deploy checks)
@@ -14,6 +15,7 @@ from apps.reservations.urls import public_urlpatterns as reservation_public_urlp
 from apps.offerings.urls import public_urlpatterns as offering_public_urlpatterns
 
 api_v1 = [
+    path("gate/open/", gate_views.OpenGateView.as_view(), name="gate-open"),
     path("auth/", include("apps.accounts.urls")),
     path("branches/", include("apps.branches.urls")),
     path("staff/", include("apps.staff.urls")),

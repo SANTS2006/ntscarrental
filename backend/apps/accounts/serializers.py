@@ -5,7 +5,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core import storage
 
-from . import totp
+from . import gate, totp
 from .lookup import accounts_for
 from .models import User
 
@@ -58,6 +58,8 @@ class LoginSerializer(serializers.Serializer):
         matches = [u for u in candidates if u.check_password(attrs["password"]) and u.is_active
                    and (u.tenant_id is None or u.tenant.may_sign_in(u))
                    and not (u.must_change_password and u.temp_password_expired)]
+        gated = gate.allows(self.context.get("request"))
+        matches = [u for u in matches if u.tenant_id is not None or gated]  # the console signs in only under its secret address
         platform = [u for u in matches if u.tenant_id is None]
         matches = platform or matches
         if not matches:

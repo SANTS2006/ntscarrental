@@ -130,6 +130,23 @@ SHAREABLE = re.compile(r"^/api/v1/public/(platform|plans|tenants/[-\w]+(/(catego
 PUBLIC_API_SECONDS = 30
 
 
+class PlatformGateMiddleware:
+    """The platform console API answers only under a live secret prefix; anything else gets a plain 404."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if request.path.startswith("/api/v1/platform/"):
+            from apps.accounts import gate
+
+            if not gate.allows(request):
+                response = JsonResponse({"detail": "Not found."}, status=404)
+                response["Cache-Control"] = "no-store"
+                return response
+        return self.get_response(request)
+
+
 class SecurityHeadersMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response

@@ -150,6 +150,30 @@ def head_tags(meta: Meta) -> str:
 
 @require_safe
 def page(request, path: str = ""):
+    """A website page. The platform console's pages exist only under a live secret prefix; anywhere else they are 404."""
+    from apps.accounts import gate
+
+    first, _, rest = path.partition("/")
+    if gate.SHAPE.match(first):
+        if not gate.is_valid(first):
+            return _not_found()
+        response = _page(request, rest)  # served exactly like the same page without the prefix, but never stored or shared
+        response["Cache-Control"] = "no-store"
+        response["Referrer-Policy"] = "no-referrer"
+        response["X-Robots-Tag"] = "noindex, nofollow"
+        return response
+    if first == "platform":
+        return _not_found()
+    return _page(request, path)
+
+
+def _not_found():
+    response = HttpResponse("Not found.", status=404, content_type="text/plain")
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+def _page(request, path: str):
     index = settings.FRONTEND_DIST / "index.html"
     if not index.is_file():
         return HttpResponse("The website has not been built. Run `npm run build` in the frontend folder.",

@@ -1,3 +1,4 @@
+import { gateHeaders } from './gate'
 import { markBusy } from './busy'
 // Single API client. All persistent data goes through the Django /api/v1/ backend.
 // The access token is held in memory only. The refresh token is an httpOnly cookie that scripts cannot read:
@@ -14,7 +15,7 @@ export const setTenantSlug = (slug: string | null) => {
   tenantSlug = slug
 }
 
-export const SESSION_HEADERS = { 'X-Requested-With': 'rental-app' }
+export const SESSION_HEADERS = { 'X-Requested-With': 'rental-app', ...gateHeaders() }
 
 /** Ask the server for a fresh access token using the cookie. Concurrent callers share one request, because
  *  each refresh token works only once. Resolves to null when not signed in. */
@@ -53,6 +54,7 @@ export class ApiError extends Error {
 async function send(path: string, init: RequestInit & { json?: unknown }): Promise<Response> {
   const headers = new Headers(init.headers)
   if (!(init.body instanceof FormData)) headers.set('Content-Type', 'application/json') // multipart sets its own
+  for (const [k, v] of Object.entries(gateHeaders())) headers.set(k, v)
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
   if (tenantSlug && !headers.has('X-Tenant-Slug')) headers.set('X-Tenant-Slug', tenantSlug)
   const body = init.json !== undefined ? JSON.stringify(init.json) : init.body

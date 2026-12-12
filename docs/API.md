@@ -154,3 +154,13 @@ plan does not mention stays on.
 - `POST /platform/admins/` `{email, full_name, template: super|support|finance}` (or `permissions`) adds platform staff with a
   one-time temporary password (returned once, must be changed at first sign-in). Company data also covers customers,
   staff (name, phone, active) and booking notes; these are corrected but never deleted.
+
+## Platform console secret address
+- `POST /gate/open/` (public, 6/hour per address): returns `{secret}` once, 32 random letters and digits. The console is
+  served only at `/<secret>/...` (for example `/<secret>/login`, `/<secret>/platform/companies`); the web app sends the
+  secret in `X-Platform-Gate` on every API call. Without a live secret `/api/v1/platform/*` answers 404, a platform
+  administrator cannot sign in or refresh a session, and `/platform/...` pages are 404.
+- Only a keyed hash is stored (`accounts.PlatformGate`). A secret expires after `PLATFORM_GATE_MINUTES` (240) and is revoked
+  on sign-out. At most `PLATFORM_GATE_MAX_OPEN` (20) secrets are live at once; `PLATFORM_GATE_RATE` sets the request limit.
+  `PLATFORM_GATE_REQUIRED` must stay true in production.
+- The secret is an extra barrier only: the administrator's password, lockout and optional authenticator code still apply.

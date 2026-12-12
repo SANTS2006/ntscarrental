@@ -76,6 +76,7 @@ MIDDLEWARE = [
     "apps.monitoring.capture.MetricsMiddleware",
     "apps.core.middleware.RequestSizeLimitMiddleware",
     "apps.core.middleware.SameOriginMiddleware",
+    "apps.core.middleware.PlatformGateMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -246,7 +247,7 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "apps.core.exceptions.api_exception_handler",
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle", "rest_framework.throttling.UserRateThrottle"],
     "NUM_PROXIES": TRUSTED_PROXY_COUNT,  # otherwise a forged X-Forwarded-For would dodge every limit
-    "DEFAULT_THROTTLE_RATES": {"admin_write": "120/hour", "webhook": "600/min", "anon": "60/min", "user": "300/min", "login": "10/min", "session": "120/min", "enquiry": "10/hour", "sensitive": "10/hour",
+    "DEFAULT_THROTTLE_RATES": {"admin_write": "120/hour", "webhook": "600/min", "anon": "60/min", "user": "300/min", "login": "10/min", "gate": env("PLATFORM_GATE_RATE", default="6/hour"), "session": "120/min", "enquiry": "10/hour", "sensitive": "10/hour",
                                "register": "10/hour", "booking": "20/hour", "payment": "20/hour", "quote": "60/hour", "verify": "10/min", "resend": "5/hour", "reset": "5/hour", "avatar": "20/hour", "two_factor": "20/hour", "contact": "10/hour", "feedback": "10/hour"},
 }
 SIMPLE_JWT = {
@@ -267,6 +268,10 @@ CSRF_TRUSTED_ORIGINS = list(CORS_ALLOWED_ORIGINS)
 SESSION_COOKIE_SAMESITE = "Strict"
 CSRF_COOKIE_SAMESITE = "Strict"
 SESSION_COOKIE_HTTPONLY = True
+# The platform console's secret address prefix (see apps/accounts/gate.py).
+PLATFORM_GATE_REQUIRED = env.bool("PLATFORM_GATE_REQUIRED", default=True)
+PLATFORM_GATE_MINUTES = env.int("PLATFORM_GATE_MINUTES", default=240)
+PLATFORM_GATE_MAX_OPEN = env.int("PLATFORM_GATE_MAX_OPEN", default=20)
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 # Google's sign-in window must be able to answer the page that opened it.
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups" if GOOGLE_OAUTH_CLIENT_ID else "same-origin"

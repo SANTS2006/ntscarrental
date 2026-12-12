@@ -1,3 +1,4 @@
+import { BASENAME } from './lib/gate'
 import { Suspense, lazy, type ComponentType } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -114,7 +115,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <FeedbackProvider>
-          <BrowserRouter>
+          <BrowserRouter basename={BASENAME}>
             <LoadError>
             <MaintenanceGate>
               <Suspense fallback={<Loader variant="full" />}>

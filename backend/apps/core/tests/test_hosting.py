@@ -34,7 +34,8 @@ def test_public_page_gets_search_tags_and_security_headers(client, built):
 
 
 def test_private_and_unknown_pages(client, built):
-    r = client.get("/platform/messages")
+    assert client.get("/platform/messages").status_code == 404  # the console exists only under its secret prefix
+    r = client.get("/login")
     assert r.status_code == 200 and r["X-Robots-Tag"] == "noindex" and "noindex,nofollow" in r.content.decode()
     assert client.get("/no-such-page").status_code == 404
     assert client.get("/rentals/nobody").status_code == 404

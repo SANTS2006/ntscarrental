@@ -1,5 +1,6 @@
+import { openConsole } from '../../lib/gate'
 import { useState, type ReactNode } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
 import { ArrowRight, Building2, CalendarCheck, Car, Check, CreditCard, FileSignature, Mail, Menu, MessageCircle, Phone, ShieldCheck, Users, Wrench, X } from 'lucide-react'
 import { Seo, usePlatformPublic, usePublicPlans, useSecretClicks } from '../../lib/site'
 import { Mark } from '../../ui/art'
@@ -29,18 +30,17 @@ const LEGAL: readonly (readonly [string, string])[] = [
 ]
 
 export function CentralLayout() {
-  const navigate = useNavigate()
   const { pathname } = useLocation()
   const { data: p } = usePlatformPublic()
-  const secretClick = useSecretClicks(() => navigate('/login'))
+  const secretClick = useSecretClicks(() => void openConsole())
   const { user } = useAuth()
   const [openAt, setOpenAt] = useState<string | null>(null)
   const open = openAt === pathname // navigating closes the menu
   const name = p?.platform_name ?? 'NTS Car Rental System'
   const link = ({ isActive }: { isActive: boolean }) => `rounded-lg px-3 py-2 text-sm font-medium transition ${isActive ? 'bg-white/10 text-white' : 'text-slate-300 hover:text-white'}`
   return (
-    <div className="flex min-h-screen flex-col bg-surface" onClick={secretClick}>
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-ink-950/95 text-white backdrop-blur">
+    <div className="flex min-h-screen flex-col bg-surface">
+      <header onClick={secretClick} className="sticky top-0 z-20 border-b border-white/10 bg-ink-950/95 text-white backdrop-blur">
         <div className="wrap flex h-16 items-center gap-3">
           <Link to="/" className="flex min-w-0 items-center gap-2.5"><Mark className="size-10" /><span className="display truncate text-base">{name}</span></Link>
           <div className="flex-1" />

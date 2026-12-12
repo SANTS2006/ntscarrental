@@ -199,3 +199,13 @@ class BackupCode(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
     code_hash = models.CharField(max_length=255)
     used_at = models.DateTimeField(null=True, blank=True)
+
+
+class PlatformGate(models.Model):
+    """One secret address prefix for the platform console. Only a keyed hash of the secret is stored."""
+
+    secret_hash = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    requested_from = models.CharField(max_length=64, blank=True)  # keyed hash of the requester's address, for audit only

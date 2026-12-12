@@ -15,7 +15,7 @@ from apps.core import storage
 from apps.core.email import send_templated
 from apps.core.throttling import SensitiveWriteThrottle
 
-from . import cookie_session, roles, services, totp
+from . import cookie_session, gate, roles, services, totp
 from .lookup import account_for, accounts_for, email_taken
 from .models import EmailCode, Role, User
 from .serializers import (ChangePasswordSerializer, CodeSerializer, EmailSerializer, LoginSerializer,
@@ -209,6 +209,8 @@ class GoogleAuthView(PublicView):
         else:
             if not user.is_active or (user.google_sub and user.google_sub != sub) or services.is_locked_out(email):
                 return error("invalid_google_token", "Google sign-in failed.", status.HTTP_401_UNAUTHORIZED)
+            if user.is_platform_admin and not gate.allows(request):
+                return error("invalid_google_token", "Google sign-in failed.", status.HTTP_401_UNAUTHORIZED)
             if (tenant and user.tenant_id != tenant.id) or (user.tenant and not user.tenant.may_sign_in(user)):
                 return error("invalid_google_token", "Google sign-in failed.", status.HTTP_401_UNAUTHORIZED)
             if totp.enabled(user):  # a Google sign-in must not skip the second step
@@ -322,6 +324,7 @@ class LogoutView(APIView):
             if str(token["user_id"]) != str(request.user.pk):
                 raise TokenError("mismatch")
             token.blacklist()
+            gate.revoke(gate.from_request(request))
         except TokenError:
             return error("invalid_token", "Invalid token.", status.HTTP_400_BAD_REQUEST)
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -333,6 +336,7 @@ class LogoutAllView(APIView):
 
     def post(self, request):
         services.revoke_all_sessions(request.user)
+        gate.revoke(gate.from_request(request))
         audit.record("auth.logout_all", request=request, resource=request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 

@@ -30,3 +30,9 @@ def outbox(settings, monkeypatch):
     box = Outbox()
     monkeypatch.setattr("apps.core.email._post_to_brevo", box.messages.append)
     return box
+
+
+@pytest.fixture(autouse=True)
+def _platform_gate_off(settings):
+    """Other features' tests sign in as the platform administrator directly; the gate has its own tests."""
+    settings.PLATFORM_GATE_REQUIRED = False

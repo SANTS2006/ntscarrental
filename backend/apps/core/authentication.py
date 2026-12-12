@@ -1,4 +1,6 @@
-from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
+from rest_framework.exceptions import AuthenticationFailed, NotFound, PermissionDenied
+
+from apps.accounts import gate
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
 # What a company administrator can still open while the company is suspended for an unpaid plan.
@@ -10,6 +12,8 @@ class TenantAwareJWTAuthentication(JWTAuthentication):
 
     def authenticate(self, request):
         result = super().authenticate(request)
+        if result and result[0].is_platform_admin and not gate.allows(request):
+            raise NotFound()  # a platform administrator's token is useless outside the secret address
         if result and result[0].tenant_id and result[0].tenant.billing_only and not request.path.startswith(BILLING_PATHS):
             raise PermissionDenied("Your plan is not paid. Open Billing to pay and continue.", code="billing_only")
         return result
