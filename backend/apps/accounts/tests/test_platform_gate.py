@@ -80,14 +80,16 @@ def test_login_of_platform_admin_fails_without_secret_and_tenant_login_unaffecte
     assert r.status_code == 200
 
 
-def test_tenant_admin_cannot_use_a_valid_secret_to_reach_the_console():
+def test_tenant_admin_cannot_reach_the_console_with_or_without_the_secret():
     t = mk_tenant("iso", mk_plan("i"))
     u = staff(t, Role.COMPANY_ADMIN, "iso@x.test")
     u.set_password(PW); u.save()
     secret = open_secret()
-    c, r = login(secret, "iso@x.test")
+    assert login(secret, "iso@x.test")[1].status_code == 401
+    c, r = login(None, "iso@x.test")
     c.credentials(HTTP_AUTHORIZATION=f"Bearer {r.data['access']}")
-    assert c.get("/api/v1/platform/dashboard/", **{H: secret}).status_code == 403  # the secret is not identity
+    assert c.get("/api/v1/platform/dashboard/", **{H: secret}).status_code == 404
+    assert c.get("/api/v1/platform/dashboard/").status_code == 404
 
 
 def test_expired_and_revoked_secrets_are_rejected():
@@ -144,3 +146,18 @@ def test_a_colliding_secret_is_retried_never_reused(monkeypatch):
     monkeypatch.setattr(gate, "generate", lambda: next(draws))
     assert gate.open_gate() == "B" * 32
     assert PlatformGate.objects.count() == 2
+
+
+def test_secret_address_admits_only_the_platform_administrator():
+    admin()
+    t = mk_tenant("only", mk_plan("o"))
+    u = staff(t, Role.COMPANY_ADMIN, "own@x.test")
+    u.set_password(PW); u.save()
+    secret = open_secret()
+    assert login(secret, "own@x.test")[1].status_code == 401  # company users cannot sign in from the console
+    assert login(None, "own@x.test")[1].status_code == 200  # their own pages are unchanged
+    assert login(None)[1].status_code == 401  # and the administrator cannot use them
+    c, r = login(None, "own@x.test")
+    c.credentials(HTTP_AUTHORIZATION=f"Bearer {r.data['access']}")
+    assert c.get("/api/v1/auth/me/", **{H: secret}).status_code == 404  # their session is not valid under the console either
+    assert c.get("/api/v1/auth/me/").status_code == 200

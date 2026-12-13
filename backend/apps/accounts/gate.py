@@ -70,6 +70,14 @@ def allows(request) -> bool:
     return is_valid(from_request(request))
 
 
+def console_ok(request, user) -> bool:
+    """Who may sign in where: the platform administrator only through the secret address, everyone else only
+    through their own company pages, never through the console's."""
+    if user.is_platform_admin:
+        return allows(request)
+    return not from_request(request)
+
+
 def revoke(secret: str | None) -> None:
     if secret and SHAPE.match(secret):
         PlatformGate.objects.filter(secret_hash=_digest(secret), revoked_at__isnull=True).update(revoked_at=timezone.now())

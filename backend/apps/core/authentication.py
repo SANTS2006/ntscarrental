@@ -12,8 +12,8 @@ class TenantAwareJWTAuthentication(JWTAuthentication):
 
     def authenticate(self, request):
         result = super().authenticate(request)
-        if result and result[0].is_platform_admin and not gate.allows(request):
-            raise NotFound()  # a platform administrator's token is useless outside the secret address
+        if result and not gate.console_ok(request, result[0]):
+            raise NotFound()  # a platform administrator's token works only under the secret address, anyone else's never does
         if result and result[0].tenant_id and result[0].tenant.billing_only and not request.path.startswith(BILLING_PATHS):
             raise PermissionDenied("Your plan is not paid. Open Billing to pay and continue.", code="billing_only")
         return result

@@ -69,7 +69,7 @@ class SessionRefreshView(_CookieView):
             return _failed()
         if not user.is_active or (user.tenant_id and not user.tenant.may_sign_in(user)):
             return _failed()
-        if user.is_platform_admin and not gate.allows(request):
+        if not gate.console_ok(request, user):
             return _failed()
         token.blacklist()
         fresh = RefreshToken.for_user(user)

@@ -209,7 +209,7 @@ class GoogleAuthView(PublicView):
         else:
             if not user.is_active or (user.google_sub and user.google_sub != sub) or services.is_locked_out(email):
                 return error("invalid_google_token", "Google sign-in failed.", status.HTTP_401_UNAUTHORIZED)
-            if user.is_platform_admin and not gate.allows(request):
+            if not gate.console_ok(request, user):
                 return error("invalid_google_token", "Google sign-in failed.", status.HTTP_401_UNAUTHORIZED)
             if (tenant and user.tenant_id != tenant.id) or (user.tenant and not user.tenant.may_sign_in(user)):
                 return error("invalid_google_token", "Google sign-in failed.", status.HTTP_401_UNAUTHORIZED)
